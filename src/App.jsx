@@ -36,7 +36,7 @@ import BackofficeEmail from './pages/BackofficeEmail';
 import BackofficeTicket from './pages/BackofficeTicket';
 import Assistenza from './pages/Assistenza';
 import ResetPassword from './pages/ResetPassword';
-import SocioDashboard from './pages/SocioDashboard';
+import AreaSoci from './pages/areaSoci/AreaSoci';
 import CaricaQuietanza from './pages/CaricaQuietanza'
 import RicevutaTelematica from './pages/RicevutaTelematica'
 import RicevuteTelematicheConfig from './pages/RicevuteTelematicheConfig';
@@ -177,9 +177,9 @@ function App() {
           } />
 
           {/* ── Area Soci (solo role=socio) ── */}
-          <Route path="/area-soci" element={
+          <Route path="/area-soci/*" element={
             isAuthenticated && isSocio
-              ? <SocioDashboard onLogout={handleLogout} />
+              ? <AreaSoci onLogout={handleLogout} />
               : isAuthenticated
                 ? <Navigate to="/soci" />
                 : <Navigate to="/login" />

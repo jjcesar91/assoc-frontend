@@ -3,13 +3,13 @@ import {
     ShoppingCart, Plus, Minus, Trash2, Package, Landmark,
     CheckCircle, ArrowLeft, Upload, FileText,
 } from 'lucide-react';
-import { usePianoLicenza } from '../data/pianoLicenza';
-import UploadQuietanza from '../components/UploadQuietanza';
+import { usePianoLicenza } from '../../data/pianoLicenza';
+import UploadQuietanza from '../../components/UploadQuietanza';
 import {
     getComConfig, applyShortcodes, buildIstruzioniPagamento,
     formatImporto, sendComunicazioneEmail,
-} from '../utils/comunicazioniRicevute';
-import { listinoDi, trovaFormula, etichettaFormula } from '../utils/listino';
+} from '../../utils/comunicazioniRicevute';
+import { listinoDi, trovaFormula, etichettaFormula } from '../../utils/listino';
 
 // Negozio dell'area soci: catalogo dei prodotti vendibili online della società,
 // carrello e checkout con pagamento tramite bonifico.
@@ -37,8 +37,9 @@ const nomeSocio = (s) => {
         : [s.nome, s.cognome].filter(Boolean).join(' ');
 };
 
-export default function SocioNegozio({ socio, societa, onRicevutaCreata }) {
-    const [catalogo, setCatalogo] = useState([]);
+// catalogo: prodotti vendibili online già filtrati dal backend (arrivano dall'hook
+// dell'Area Soci, che li usa anche per decidere se mostrare il negozio).
+export default function SezioneNegozio({ socio, societa, catalogo = [], onRicevutaCreata }) {
     const [conti, setConti] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -58,19 +59,16 @@ export default function SocioNegozio({ socio, societa, onRicevutaCreata }) {
 
     useEffect(() => {
         let annullato = false;
-        Promise.all([
-            fetch('/payments/api/socio/catalogo').then(r => r.ok ? r.json() : []),
-            fetch('/payments/api/socio/conti-bonifico').then(r => r.ok ? r.json() : []),
-        ])
-            .then(([prodotti, contiBonifico]) => {
+        fetch('/payments/api/socio/conti-bonifico')
+            .then(r => r.ok ? r.json() : [])
+            .then((contiBonifico) => {
                 if (annullato) return;
-                setCatalogo(Array.isArray(prodotti) ? prodotti : []);
                 const lista = Array.isArray(contiBonifico) ? contiBonifico : [];
                 setConti(lista);
                 const preferito = lista.find(c => c.predefinito) || lista[0];
                 if (preferito) setContoId(String(preferito.id));
             })
-            .catch(() => { if (!annullato) { setCatalogo([]); setConti([]); } })
+            .catch(() => { if (!annullato) setConti([]); })
             .finally(() => { if (!annullato) setLoading(false); });
         return () => { annullato = true; };
     }, []);

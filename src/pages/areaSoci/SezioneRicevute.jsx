@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
     Receipt, Upload, CheckCircle, Clock, XCircle, X, CalendarDays,
 } from 'lucide-react';
-import UploadQuietanza from '../components/UploadQuietanza';
-import { formatDateIT, formatDateTimeIT } from '../utils/dateUtils';
+import UploadQuietanza from '../../components/UploadQuietanza';
+import { formatDateIT, formatDateTimeIT } from '../../utils/dateUtils';
+import { isRicevutaDaCompletare } from './useAreaSoci';
 
 // "Le mie ricevute" dell'area soci.
 //
@@ -102,44 +103,25 @@ const RicevutaCard = ({ ricevuta, prodottiById, stato, onCaricaQuietanza, carica
     );
 };
 
-export default function SocioRicevute({ socio, refreshKey = 0 }) {
-    const [ricevute, setRicevute] = useState([]);
-    const [prodottiById, setProdottiById] = useState({});
-    const [loading, setLoading] = useState(true);
-
+// ricevute / prodotti / loading arrivano dall'hook dell'Area Soci (gli stessi dati
+// alimentano il contatore della home); onRicarica le rilegge dopo un caricamento.
+export default function SezioneRicevute({ ricevute = [], prodotti = [], loading = false, onRicarica }) {
     // Modale di caricamento: { ricevuta, token } oppure { ricevuta, errore }
     const [uploadModal, setUploadModal] = useState(null);
     const [ricevutaInApertura, setRicevutaInApertura] = useState(null);
 
-    const caricaRicevute = useCallback(() => {
-        setLoading(true);
-        fetch('/payments/api/socio/ordini')
-            .then(r => r.ok ? r.json() : [])
-            .then(data => setRicevute(Array.isArray(data) ? data : []))
-            .catch(() => setRicevute([]))
-            .finally(() => setLoading(false));
-    }, []);
-
-    useEffect(() => { caricaRicevute(); }, [caricaRicevute, refreshKey]);
-
     // Catalogo per risolvere i nomi dei prodotti nelle righe della ricevuta.
-    useEffect(() => {
-        if (!socio?.societa_id) return;
-        fetch(`/products/api?societaId=${socio.societa_id}`)
-            .then(r => r.ok ? r.json() : [])
-            .then(list => {
-                const mappa = {};
-                (Array.isArray(list) ? list : []).forEach(p => { mappa[p.id] = p; });
-                setProdottiById(mappa);
-            })
-            .catch(() => {});
-    }, [socio?.societa_id]);
+    const prodottiById = useMemo(() => {
+        const mappa = {};
+        prodotti.forEach(p => { mappa[p.id] = p; });
+        return mappa;
+    }, [prodotti]);
 
     const { daCompletare, conclusi } = useMemo(() => {
         const daCompletare = [];
         const conclusi = [];
         for (const o of ricevute) {
-            if (!o.ricevuta_uploaded_at && !o.annullato) daCompletare.push(o);
+            if (isRicevutaDaCompletare(o)) daCompletare.push(o);
             else conclusi.push(o);
         }
         return { daCompletare, conclusi };
@@ -166,7 +148,7 @@ export default function SocioRicevute({ socio, refreshKey = 0 }) {
 
     const chiudiModal = () => {
         setUploadModal(null);
-        caricaRicevute();
+        if (onRicarica) onRicarica();
     };
 
     const renderLista = (lista, stato) => (

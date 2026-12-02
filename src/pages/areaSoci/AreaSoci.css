@@ -1,4 +1,4 @@
-/* stili specifici di SocioDashboard; base unificata in styles/design-system.css */
+/* Area Soci (pages/areaSoci); base unificata in styles/design-system.css */
 
 /* ── Root ─────────────────────────────────────────────────────────────── */
 .sd-root {
@@ -28,6 +28,7 @@
 }
 
 .sd-header-brand {
+    text-decoration: none;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -83,6 +84,8 @@
 }
 
 .sd-avatar {
+    flex-shrink: 0;
+    text-decoration: none;
     width: 32px;
     height: 32px;
     background: rgba(255, 255, 255, 0.22);
@@ -145,12 +148,14 @@
 /* ── Welcome strip ────────────────────────────────────────────────────── */
 .sd-welcome {
     background: linear-gradient(135deg, var(--primary-active) 0%, var(--primary) 60%, var(--primary-hover) 100%);
-    padding: 32px 24px 48px;
+    padding: 32px 0 48px;
 }
 
 .sd-welcome-inner {
     max-width: 900px;
     margin: 0 auto;
+    padding: 0 24px;
+    box-sizing: border-box;
 }
 
 .sd-welcome-title {
@@ -340,6 +345,12 @@
 
 /* ── Comunicazioni ───────────────────────────────────────────────────── */
 .sd-comm-item {
+    width: 100%;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -564,7 +575,8 @@
 /* ── Responsive ───────────────────────────────────────────────────────── */
 @media (max-width: 600px) {
     .sd-header-inner { padding: 0 16px; }
-    .sd-welcome { padding: 22px 16px 40px; }
+    .sd-welcome { padding: 22px 0 40px; }
+    .sd-welcome-inner { padding: 0 16px; }
     .sd-main { padding: 0 12px; margin-top: -20px; }
     .sd-welcome-title { font-size: 1.3rem; }
     .sd-username { display: none; }
@@ -702,56 +714,6 @@
 
 .sd-modal-body a {
     color: var(--success);
-}
-
-/* ── Tabs (Home / Negozio / Le mie ricevute) ──────────────────────────── */
-.sd-tabs {
-    max-width: 900px;
-    margin: -24px auto 0;
-    padding: 0 24px;
-}
-
-.sd-tabs-inner {
-    display: flex;
-    gap: 4px;
-    background: var(--surface);
-    border-radius: 12px;
-    padding: 5px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.04);
-    overflow-x: auto;
-}
-
-.sd-tabs + .sd-main {
-    margin-top: 20px;
-}
-
-.sd-tab {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 10px 14px;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-
-.sd-tab:hover {
-    background: var(--surface-1);
-    color: var(--text-primary);
-}
-
-.sd-tab--active,
-.sd-tab--active:hover {
-    background: var(--primary);
-    color: #fff;
 }
 
 /* ── Elementi comuni negozio / ricevute ───────────────────────────────── */
@@ -1165,4 +1127,267 @@
 .sd-ricevuta-card-azioni {
     display: flex;
     gap: 10px;
+}
+
+/* ── Badge di stato (abbonamenti) ─────────────────────────────────────── */
+.sd-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+.sd-status--danger  { background: var(--danger-container);  color: var(--on-danger-container); }
+.sd-status--warning { background: var(--warning-container); color: var(--on-warning-container); border-color: var(--warning); }
+.sd-status--success { background: var(--success-container); color: var(--on-success-container); }
+
+/* ── Home: sezioni come "app" ─────────────────────────────────────────── */
+.sd-apps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+}
+
+.sd-app {
+    --app-colore: var(--primary);
+    --app-sfondo: var(--primary-container);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 150px;
+    padding: 18px;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.04);
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: transform 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.sd-app:hover,
+.sd-app:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+.sd-app:focus-visible { outline: 2px solid var(--app-colore); outline-offset: 2px; }
+.sd-app:active { transform: scale(0.97); }
+
+.sd-app--primary   { --app-colore: var(--primary);  --app-sfondo: var(--primary-container); }
+.sd-app--success   { --app-colore: var(--success);  --app-sfondo: var(--success-container); }
+.sd-app--warning   { --app-colore: var(--warning);  --app-sfondo: var(--warning-container); }
+.sd-app--info      { --app-colore: var(--info);     --app-sfondo: var(--info-container); }
+.sd-app--maschile  { --app-colore: var(--maschile); --app-sfondo: var(--maschile-container); }
+.sd-app--femminile { --app-colore: var(--femminile); --app-sfondo: var(--femminile-container); }
+.sd-app--neutral   { --app-colore: var(--text-secondary); --app-sfondo: var(--surface-2); }
+
+.sd-app-icona {
+    width: 52px;
+    height: 52px;
+    margin-bottom: auto;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--app-sfondo);
+    color: var(--app-colore);
+}
+
+.sd-app-nome {
+    margin-top: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.sd-app-info {
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+}
+.sd-app-info--warning { color: var(--on-warning-container); font-weight: 600; }
+.sd-app-info--danger  { color: var(--danger); font-weight: 600; }
+
+.sd-app-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 11px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sd-app-freccia {
+    position: absolute;
+    right: 16px;
+    bottom: 18px;
+    color: var(--text-tertiary);
+}
+
+.sd-app--attesa {
+    background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%);
+    background-size: 200% 100%;
+    animation: sd-app-attesa 1.2s ease-in-out infinite;
+}
+@keyframes sd-app-attesa { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ── Testata delle sezioni ───────────────────────────────────────────── */
+.sd-welcome--sezione { padding-top: 18px; padding-bottom: 44px; }
+
+.sd-sezione-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.sd-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.sd-back:hover { background: rgba(255, 255, 255, 0.28); }
+
+.sd-sezione-titolo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+/* ── Orario dei corsi ────────────────────────────────────────────────── */
+.sd-orario { display: flex; flex-direction: column; }
+
+.sd-orario-giorno {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border-color);
+}
+.sd-orario-giorno:last-child { border-bottom: none; }
+
+.sd-orario-giorno-nome {
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding-top: 6px;
+}
+
+.sd-orario-righe { display: flex; flex-direction: column; gap: 6px; }
+
+.sd-orario-riga {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border-left: 4px solid var(--corso-colore);
+    background: var(--surface-1);
+}
+.sd-orario-riga--mio { background: var(--success-container); }
+
+.sd-orario-ora {
+    flex-shrink: 0;
+    min-width: 96px;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.sd-orario-corso {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    font-size: 0.88rem;
+    min-width: 0;
+}
+.sd-orario-corso .sd-muted { font-size: 0.78rem; }
+
+.sd-orario-tag {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--success);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+/* ── Profilo ─────────────────────────────────────────────────────────── */
+.sd-profilo { margin: 0; padding: 4px 20px; }
+
+.sd-profilo-riga {
+    display: grid;
+    grid-template-columns: 170px 1fr;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+.sd-profilo-riga:last-child { border-bottom: none; }
+.sd-profilo-riga dt { color: var(--text-tertiary); font-size: 0.85rem; }
+.sd-profilo-riga dd { margin: 0; font-weight: 600; font-size: 0.9rem; word-break: break-word; }
+.sd-profilo-nota { padding: 0 20px 16px; margin: 0; }
+
+/* ── Aiuto (FAQ soci) ────────────────────────────────────────────────── */
+.sd-faq { padding: 6px 0; }
+
+.sd-faq-item { border-bottom: 1px solid var(--border-color); }
+.sd-faq-item:last-child { border-bottom: none; }
+
+.sd-faq-domanda {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+.sd-faq-domanda:hover { background: var(--surface-1); }
+.sd-faq-domanda svg { flex-shrink: 0; transition: transform 0.15s; color: var(--text-tertiary); }
+.sd-faq-item--aperta .sd-faq-domanda svg { transform: rotate(180deg); }
+
+.sd-faq-risposta {
+    padding: 0 20px 16px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+/* ── Mobile ──────────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+    .sd-apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .sd-app { min-height: 136px; padding: 14px; border-radius: 16px; }
+    .sd-app-icona { width: 46px; height: 46px; border-radius: 13px; }
+    .sd-app-nome { font-size: 0.92rem; }
+    .sd-app-freccia { display: none; }
+    .sd-orario-giorno { grid-template-columns: 1fr; gap: 6px; padding: 12px 14px; }
+    .sd-orario-giorno-nome { padding-top: 0; }
+    .sd-profilo-riga { grid-template-columns: 1fr; gap: 2px; }
+    .sd-societa-select { max-width: 130px; }
 }
