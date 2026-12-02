@@ -7,10 +7,10 @@ version: '3.8'
 # in produzione) valida col vecchio schema e la rifiuta. Il nome progetto e'
 # gia' iniettato dallo script di deploy via COMPOSE_PROJECT_NAME=frontend.
 
-# Compose dedicato al frontend (Vite dev server).
+# Compose dedicato al frontend (build statica servita da nginx, vedi Dockerfile).
 # Vive nel repo assoc-frontend ed e' avviato dalla sua GitHub Action ad ogni push.
 # Si collega alla rete del gateway API (creata dal compose del backend) per
-# raggiungere il servizio "nginx" tramite VITE_API_TARGET=http://nginx.
+# raggiungere il servizio "nginx" (proxy API in docker/nginx.conf).
 services:
   frontend:
     build: ..
@@ -21,13 +21,7 @@ services:
     container_name: ${FRONTEND_CONTAINER_NAME:-assoc_frontend}
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
-    environment:
-      - VITE_API_TARGET=http://nginx
-      - CHOKIDAR_USEPOLLING=true
-    volumes:
-      - ..:/app
-      - /app/node_modules
+      - "${FRONTEND_PORT:-5173}:80"
     networks:
       - app_network
 
