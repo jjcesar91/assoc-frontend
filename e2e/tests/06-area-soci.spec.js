@@ -259,10 +259,8 @@ test.describe.serial('Area Soci', () => {
         const page = await ctx.newPage();
         await entra(page, PF.email);
         await expect(app(page, 'aiuto')).toBeVisible();
-        const a = await app(page, 'abbonamenti').boundingBox();
-        const b = await app(page, 'corsi').boundingBox();
-        expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-        expect(b.x).toBeGreaterThan(a.x + a.width - 1);
+        const colonne = await page.locator('.sd-apps').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+        expect(colonne).toBe(2);
         await page.screenshot({ path: 'test-results/area-soci-mobile.png', fullPage: true });
         await ctx.close();
     });
