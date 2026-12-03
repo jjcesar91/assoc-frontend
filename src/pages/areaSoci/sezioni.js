@@ -1,11 +1,10 @@
 // Sezioni ("app") dell'Area Soci e regole di visibilità.
 //
 // Regole:
-//   - Negozio: solo per i soci persona fisica e solo se la società ha almeno un
-//     prodotto visibile e vendibile online (il catalogo arriva già filtrato dal
-//     backend, che applica le stesse regole e rifiuta gli ordini dei soci
-//     associazione).
-//   - Corsi: solo per i soci persona fisica e solo se la società ha almeno un
+//   - Negozio: per tutti i soci (persone fisiche e associazioni), solo se la
+//     società ha almeno un prodotto visibile e vendibile online (il catalogo
+//     arriva già filtrato dal backend).
+//   - Corsi: solo per i soci persona fisica (mai per le associazioni) e solo se la società ha almeno un
 //     corso configurato.
 //   - Le altre sezioni sono sempre disponibili.
 //
@@ -31,19 +30,13 @@ export function statoSezioni({ socio, catalogo, corsiSocieta, loading = {} }) {
     const stato = {};
     for (const s of SEZIONI) stato[s.key] = 'visibile';
 
-    // Senza anagrafica non si sa se il socio è un'associazione
-    if (loading.socio) {
-        stato.negozio = 'in_attesa';
-        stato.corsi = 'in_attesa';
-        return stato;
-    }
-    const associazione = isSocioAssociazione(socio);
-
-    if (associazione) stato.negozio = 'nascosta';
-    else if (loading.catalogo) stato.negozio = 'in_attesa';
+    // Negozio: dipende solo dal catalogo online, per qualunque tipo di socio
+    if (loading.catalogo) stato.negozio = 'in_attesa';
     else stato.negozio = (catalogo || []).length > 0 ? 'visibile' : 'nascosta';
 
-    if (associazione) stato.corsi = 'nascosta';
+    // Corsi: senza anagrafica non si sa se il socio è un'associazione
+    if (loading.socio) stato.corsi = 'in_attesa';
+    else if (isSocioAssociazione(socio)) stato.corsi = 'nascosta';
     else if (loading.corsiSocieta) stato.corsi = 'in_attesa';
     else stato.corsi = (corsiSocieta || []).length > 0 ? 'visibile' : 'nascosta';
 

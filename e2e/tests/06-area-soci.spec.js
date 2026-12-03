@@ -1,5 +1,5 @@
 // Area Soci (frontend del socio): home ad "app", visibilità di Negozio e Corsi,
-// sezioni, acquisto con bonifico, accesso dei soci di tipo associazione e
+// sezioni, acquisto con bonifico, soci di tipo associazione (negozio sì, corsi no) e
 // isolamento dei dati fra soci. Dati di prova sulla società 1 di dev, cancellati
 // alla fine anche se un test fallisce.
 const { test, expect, request: pwRequest } = require('@playwright/test');
@@ -201,26 +201,38 @@ test.describe.serial('Area Soci', () => {
         await expect(page).toHaveURL(/\/area-soci$/);
     });
 
-    test('socio associazione: niente Negozio né Corsi, anche via indirizzo diretto', async ({ page }) => {
+    test('socio associazione: vede il Negozio (ci sono prodotti online) ma non i Corsi', async ({ page }) => {
         await entra(page, ASS.email);
         await expect(app(page, 'profilo')).toBeVisible();
-        await expect(app(page, 'negozio')).toHaveCount(0);
+        await expect(app(page, 'negozio')).toBeVisible();
         await expect(app(page, 'corsi')).toHaveCount(0);
-        for (const k of ['negozio', 'corsi']) {
-            await page.goto(`/area-soci/${k}`);
-            await expect(page).toHaveURL(/\/area-soci$/);
-        }
+        await page.goto('/area-soci/corsi');
+        await expect(page).toHaveURL(/\/area-soci$/);
+        await page.goto('/area-soci/negozio');
+        await expect(page.getByTestId('sezione-negozio')).toContainText(PRODOTTO);
         await page.goto('/area-soci/profilo');
         await expect(page.getByTestId('sezione-profilo')).toContainText(ASS.ragione_sociale);
     });
 
-    test('socio associazione: il backend nasconde il catalogo e rifiuta gli ordini', async () => {
+    test('socio associazione: senza prodotti online il Negozio sparisce', async ({ page }) => {
+        await page.route(/\/payments\/api\/socio\/catalogo/, r => r.fulfill({ json: [] }));
+        await entra(page, ASS.email);
+        await expect(app(page, 'profilo')).toBeVisible();
+        await expect(app(page, 'negozio')).toHaveCount(0);
+        await page.goto('/area-soci/negozio');
+        await expect(page).toHaveURL(/\/area-soci$/);
+    });
+
+    test('socio associazione: il backend mostra il catalogo e accetta l\'ordine', async () => {
         const api = await apiSocio(ASS.email);
-        expect(await (await api.get('/payments/api/socio/catalogo')).json()).toEqual([]);
+        const catalogo = await (await api.get('/payments/api/socio/catalogo')).json();
+        expect(catalogo.map(p => p.id)).toContain(ids.prodotto);
         const conto = Number(psql('payments', `select id from conti where societa_id = ${SOCIETA_ID} and modalita_pagamento = 'Bonifico' order by id limit 1`));
         const r = await api.post('/payments/api/socio/ordini', { data: { items: [{ product_id: ids.prodotto, qty: 1 }], conto_id: conto } });
-        expect(r.status()).toBe(403);
+        expect(r.status(), await r.text()).toBe(201);
         await api.dispose();
+        const riga = psql('payments', `select tipo_documento, origine, intestatario from payments where socio_id = ${ids.ass} order by id desc limit 1`);
+        expect(riga).toContain(ASS.ragione_sociale);
     });
 
     test('isolamento: un socio vede solo i propri dati', async () => {
