@@ -293,14 +293,32 @@ const Ricevute = () => {
             showAlert('Impossibile caricare il supporto Excel.', 'Errore');
             return;
         }
+        // L'import NON crea ricevute: sostituisce le voci di ricevute già esistenti,
+        // cercate per numero esatto (es. "12/2026"). Più righe con lo stesso NUM RIC
+        // = più voci della stessa ricevuta; il totale diventa la somma degli importi.
+        const anno = new Date().getFullYear();
         const rows = [
             ['NUM RIC', 'DATA', 'INTESTATARIO', 'QUOTA', 'IMPORTO', 'VALIDO'],
-            ['1', '15/01/2026', 'Mario Rossi', 'Quota associativa', '50,00', '1'],
+            [`12/${anno}`, `15/01/${anno}`, 'Mario Rossi', 'Quota associativa', 30, 1],
+            [`12/${anno}`, `15/01/${anno}`, 'Mario Rossi', 'Corso di nuoto', 120, 1],
+            [`13/${anno}`, `16/01/${anno}`, 'Anna Bianchi', 'Quota associativa', 30, 1],
         ];
         const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 10 }, { wch: 8 }];
+        ws['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 10 }, { wch: 8 }];
+        const istruzioni = XLSX.utils.aoa_to_sheet([
+            ['Istruzioni'],
+            ['Importa ricevute aggiorna le voci di ricevute GIÀ ESISTENTI: non ne crea di nuove.'],
+            ['NUM RIC: numero della ricevuta esattamente come in elenco (es. 12/2026). Se non esiste, la riga viene saltata.'],
+            ['Più righe con lo stesso NUM RIC diventano più voci della stessa ricevuta; l\'importo totale è la somma.'],
+            ['Le voci presenti sulla ricevuta vengono SOSTITUITE da quelle del file.'],
+            ['QUOTA: descrizione della voce; viene abbinata in automatico a un prodotto del catalogo (modificabile in anteprima).'],
+            ['VALIDO: 1 = importa la riga, 0 = ignora. Vuoto = 1.'],
+            ['DATA e INTESTATARIO sono solo informativi: non modificano la ricevuta.'],
+        ]);
+        istruzioni['!cols'] = [{ wch: 110 }];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Ricevute');
+        XLSX.utils.book_append_sheet(wb, istruzioni, 'Istruzioni');
         XLSX.writeFile(wb, 'template_import_ricevute.xlsx');
     };
 
