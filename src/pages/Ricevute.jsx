@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Plus, Edit2, Trash2, Folder, Printer, Mail, ChevronLeft, ChevronRight, User, Banknote, CreditCard, Landmark, DollarSign, ChevronDown, ChevronUp, Filter, Zap, FileInput } from 'lucide-react';
+import { Plus, Edit2, Trash2, Folder, Printer, Mail, ChevronLeft, ChevronRight, User, Banknote, CreditCard, Landmark, DollarSign, ChevronDown, ChevronUp, Filter, Zap, FileInput, MoreVertical, FileDown } from 'lucide-react';
 import { useConfirm } from '../components/ConfirmModal';
 import { useAlert } from '../components/AlertModal';
 import { useSocieta } from '../data/SocietaContext';
@@ -59,6 +59,7 @@ const Ricevute = () => {
     const [selectedPaymentDetail, setSelectedPaymentDetail] = useState(null);
     const [showImportVoci, setShowImportVoci] = useState(false);
     const [showImportOdoo, setShowImportOdoo] = useState(false);
+    const [showAltreAzioni, setShowAltreAzioni] = useState(false);
     const [showComunicazioneModal, setShowComunicazioneModal] = useState(false);
     const [selectedSocioForComm, setSelectedSocioForComm] = useState(null);
     const [selectedRicevutaForComm, setSelectedRicevutaForComm] = useState(null);
@@ -283,6 +284,26 @@ const Ricevute = () => {
     const totalEntrate = filteredPayments.filter(p => parseFloat(p.importo) >= 0 && !p.stato_pagamento?.startsWith('3.')).reduce((acc, p) => acc + parseFloat(p.importo), 0);
     const totalUscite = filteredPayments.filter(p => parseFloat(p.importo) < 0 || p.stato_pagamento?.startsWith('3.')).reduce((acc, p) => acc + Math.abs(parseFloat(p.importo)), 0);
 
+    // Scarica il template .xlsx per "Importa ricevute" (colonne attese da ImportVociRicevutaModal).
+    const handleScaricaTemplate = async () => {
+        let XLSX;
+        try {
+            XLSX = await import('xlsx');
+        } catch {
+            showAlert('Impossibile caricare il supporto Excel.', 'Errore');
+            return;
+        }
+        const rows = [
+            ['NUM RIC', 'DATA', 'INTESTATARIO', 'QUOTA', 'IMPORTO', 'VALIDO'],
+            ['1', '15/01/2026', 'Mario Rossi', 'Quota associativa', '50,00', '1'],
+        ];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 10 }, { wch: 8 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Ricevute');
+        XLSX.writeFile(wb, 'template_import_ricevute.xlsx');
+    };
+
     // Esporta in Excel tutte le ricevute filtrate (non solo la pagina corrente),
     // nell'ordinamento attivo.
     const handleExportElenco = async () => {
@@ -357,26 +378,47 @@ const Ricevute = () => {
                             <button
                                 className="btn-contained"
                                 style={{backgroundColor: 'var(--primary)', height: '35px', display:'flex', alignItems:'center', gap:'8px', fontSize:'0.9rem', padding: '0 12px'}}
-                                onClick={handleExportElenco}
-                            >
-                                <Printer size={14}/> Esporta elenco
-                            </button>
-                            <button
-                                className="btn-contained"
-                                style={{backgroundColor: 'var(--primary)', height: '35px', display:'flex', alignItems:'center', gap:'8px', fontSize:'0.9rem', padding: '0 12px'}}
                                 onClick={() => setShowImportVoci(true)}
                             >
                                 <FileInput size={14}/> Importa ricevute
                             </button>
-                            {localStorage.getItem('user_role') === 'superuser' && (
+                            <div style={{ position: 'relative' }}>
                                 <button
-                                    className="btn-contained"
-                                    style={{backgroundColor: 'var(--warning)', height: '35px', display:'flex', alignItems:'center', gap:'8px', fontSize:'0.9rem', padding: '0 12px'}}
-                                    onClick={() => setShowImportOdoo(true)}
+                                    type="button"
+                                    className="btn-outlined"
+                                    style={{height: '35px', width: '35px', display:'flex', alignItems:'center', justifyContent:'center', padding: 0}}
+                                    onClick={() => setShowAltreAzioni(v => !v)}
+                                    aria-label="Altre azioni"
+                                    title="Altre azioni"
+                                    aria-haspopup="menu"
+                                    aria-expanded={showAltreAzioni}
                                 >
-                                    <FileInput size={14}/> Importa da Odoo
+                                    <MoreVertical size={16}/>
                                 </button>
-                            )}
+                                {showAltreAzioni && (
+                                    <>
+                                    <div style={{position:'fixed', inset: 0, zIndex: 9}} onClick={() => setShowAltreAzioni(false)}></div>
+                                    <div role="menu" style={{
+                                        position: 'absolute', right: 0, top: '100%', marginTop: '4px',
+                                        backgroundColor: 'white', border: '1px solid #ddd', borderRadius: '4px',
+                                        boxShadow: '0 4px 6px rgba(0,0,0,0.1)', zIndex: 10, minWidth: '220px',
+                                        padding: '8px 0', display:'flex', flexDirection:'column'
+                                    }}>
+                                        <button className="dropdown-item-custom" onClick={() => { setShowAltreAzioni(false); handleExportElenco(); }}>
+                                            <Printer size={16}/> Esporta elenco
+                                        </button>
+                                        {localStorage.getItem('user_role') === 'superuser' && (
+                                            <button className="dropdown-item-custom" onClick={() => { setShowAltreAzioni(false); setShowImportOdoo(true); }}>
+                                                <FileInput size={16}/> Importa da Odoo
+                                            </button>
+                                        )}
+                                        <button className="dropdown-item-custom" onClick={() => { setShowAltreAzioni(false); handleScaricaTemplate(); }}>
+                                            <FileDown size={16}/> Scarica template .xlsx
+                                        </button>
+                                    </div>
+                                    </>
+                                )}
+                            </div>
                             <div style={{ position: 'relative' }} ref={menuRef}>
                                 <button
                                     className="btn-contained"
