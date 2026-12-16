@@ -66,6 +66,9 @@
     flex-direction: column;
     gap: 12px;
 }
+/* Le card non si comprimono: se il contenuto non entra, scorre il corpo del modal
+   (con overflow:hidden sulle card, la compressione tagliava i pulsanti Salva/Annulla). */
+.dpm-body > * { flex-shrink: 0; }
 
 /* ── Hero row ────────────────────────────────────────────────────────────── */
 .dpm-hero {

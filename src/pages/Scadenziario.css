@@ -1,8 +1,6 @@
 /* Dettaglio scadenza (Scadenziario): estende gli stili dpm-* di DettaglioRicevutaModal.css */
 
 .scz-modal { max-width: 640px; height: auto; max-height: 90vh; }
-/* Le card non si comprimono: se il contenuto non entra, scorre il corpo del modal */
-.scz-modal .dpm-body > * { flex-shrink: 0; }
 
 /* Hero: socio + data di scadenza in evidenza, bordo sinistro col colore dello stato */
 .scz-hero { border-left-width: 4px; }
