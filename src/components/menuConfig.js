@@ -131,6 +131,7 @@ export const MENU_STRUCTURE = [
             { id: 'societa-anagrafica',     label: 'Anagrafica',      path: '/societa/anagrafica' },
             { id: 'societa-anno',           label: 'Anno contabile',  path: '/societa/anno-contabile' },
             { id: 'societa-impostazioni',   label: 'Società',         path: '/societa/impostazioni' },
+            { id: 'societa-aspetto',        label: 'Aspetto',         path: '/societa/aspetto' },
             { id: 'ricevute-conti',         label: 'Conti',           path: '/ricevute/conti' },
             { id: 'ricevute-comunicazioni', label: 'Comunicazioni',   path: '/ricevute/comunicazioni' },
             { id: 'comunicazioni-automazioni', label: 'Automazioni',  path: '/comunicazioni/automazioni' },

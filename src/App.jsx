@@ -6,6 +6,7 @@ import Soci from './pages/Soci'
 import Layout from './components/Layout'
 import SocietaAnagrafica from './pages/SocietaAnagrafica'
 import SocietaImpostazioni from './pages/SocietaImpostazioni'
+import SocietaAspetto from './pages/SocietaAspetto';
 import AnnoContabile from './pages/AnnoContabile'
 import SocietaComunicazioni from './pages/SocietaComunicazioni'
 import Modulistica from './pages/Modulistica'
@@ -211,6 +212,11 @@ function App() {
           <Route path="/societa/impostazioni" element={isAuthenticated && !isSocio ? (
             <Layout onLogout={handleLogout} title="Impostazioni Società">
               <SocietaImpostazioni />
+            </Layout>
+          ) : <Navigate to="/login" />} />
+          <Route path="/societa/aspetto" element={isAuthenticated && !isSocio ? (
+            <Layout onLogout={handleLogout} title="Aspetto">
+              <SocietaAspetto />
             </Layout>
           ) : <Navigate to="/login" />} />
           <Route path="/modulistica" element={isAuthenticated && !isSocio ? (

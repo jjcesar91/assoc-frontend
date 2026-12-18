@@ -32,6 +32,58 @@ function Logo({ societa }) {
     return <span className="sd-assoc-logo" aria-hidden="true">{iniziali(societa.denominazione)}</span>;
 }
 
+// Colore del testo leggibile su uno sfondo #rrggbb (contrasto WCAG più alto tra bianco e scuro)
+const luminanza = (hex) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const isColoreValido = (hex) => /^#[0-9a-f]{6}$/i.test(hex || '');
+export function testoSuColore(hex) {
+    const l = luminanza(hex);
+    const controBianco = 1.05 / (l + 0.05);
+    const controScuro = (l + 0.05) / (luminanza('#1a1a1a') + 0.05);
+    return controBianco >= controScuro ? '#ffffff' : '#1a1a1a';
+}
+
+// Scheda di un'associazione nella pre-dashboard. Colore e testo sono configurabili
+// dalla società in Configurazione → Aspetto (area_soci_colore, area_soci_testo).
+// Con `anteprima` è solo visiva (pagina di configurazione).
+export function SchedaAssociazione({ societa: s, apertura = false, disabled = false, onClick, anteprima = false }) {
+    const colore = isColoreValido(s.area_soci_colore) ? s.area_soci_colore : null;
+    const testoChiaro = colore && testoSuColore(colore) === '#ffffff';
+    const classi = ['sd-assoc'];
+    if (colore) classi.push('sd-assoc--colorata', testoChiaro ? 'sd-assoc--su-scuro' : 'sd-assoc--su-chiaro');
+    if (apertura) classi.push('sd-assoc--apertura');
+    const stile = colore ? { '--assoc-colore': colore, '--assoc-testo': testoSuColore(colore) } : undefined;
+    const nome = (s.area_soci_testo || '').trim() || s.denominazione || `Associazione ${s.id}`;
+    const contenuto = (
+        <>
+            <Logo societa={s} />
+            <span className="sd-assoc-testo">
+                <span className="sd-assoc-nome">{nome}</span>
+                {s.comune && <span className="sd-assoc-luogo"><MapPin size={13} />{s.comune}</span>}
+            </span>
+            {apertura
+                ? <span className="sd-assoc-spinner" role="status" aria-label="Apertura in corso" />
+                : <ChevronRight size={20} className="sd-assoc-freccia" aria-hidden="true" />}
+        </>
+    );
+    if (anteprima) return <div className={classi.join(' ')} style={stile}>{contenuto}</div>;
+    return (
+        <button
+            type="button"
+            className={classi.join(' ')}
+            style={stile}
+            onClick={onClick}
+            disabled={disabled}
+            data-testid={`associazione-${s.id}`}
+        >
+            {contenuto}
+        </button>
+    );
+}
+
 export default function SceltaAssociazione({ societa, caricamento, inApertura, errore, onScegli }) {
     return (
         <>
@@ -50,24 +102,12 @@ export default function SceltaAssociazione({ societa, caricamento, inApertura, e
                             const apertura = inApertura === s.id;
                             return (
                                 <li key={s.id}>
-                                    <button
-                                        type="button"
-                                        className={`sd-assoc${apertura ? ' sd-assoc--apertura' : ''}`}
-                                        onClick={() => onScegli(s.id)}
+                                    <SchedaAssociazione
+                                        societa={s}
+                                        apertura={apertura}
                                         disabled={inApertura != null}
-                                        data-testid={`associazione-${s.id}`}
-                                    >
-                                        <Logo societa={s} />
-                                        <span className="sd-assoc-testo">
-                                            <span className="sd-assoc-nome">{s.denominazione || `Associazione ${s.id}`}</span>
-                                            {s.comune && (
-                                                <span className="sd-assoc-luogo"><MapPin size={13} />{s.comune}</span>
-                                            )}
-                                        </span>
-                                        {apertura
-                                            ? <span className="sd-assoc-spinner" role="status" aria-label="Apertura in corso" />
-                                            : <ChevronRight size={20} className="sd-assoc-freccia" aria-hidden="true" />}
-                                    </button>
+                                        onClick={() => onScegli(s.id)}
+                                    />
                                 </li>
                             );
                         })}

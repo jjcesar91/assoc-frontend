@@ -1,0 +1,164 @@
+/* Configurazione → Aspetto (pulsante della società nella scelta associazione dell'Area Soci) */
+.asp-pagina {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px;
+    background: var(--surface);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-sizing: border-box;
+}
+
+.asp-intestazione h2 { margin: 0 0 6px; font-size: 1.2rem; font-weight: 600; color: var(--text-primary); }
+.asp-intestazione p { margin: 0; max-width: 68ch; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
+
+.asp-messaggio { margin-top: 18px; padding: 10px 14px; border-radius: 6px; font-size: 0.88rem; }
+.asp-messaggio--ok { background: var(--success-container); color: var(--on-success-container, var(--success)); }
+.asp-messaggio--errore { background: var(--danger-container); color: var(--on-danger-container, var(--danger)); }
+
+.asp-griglia {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 32px;
+    margin-top: 24px;
+    align-items: start;
+}
+
+.asp-campi { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+
+.asp-campo { margin: 0; padding: 0; border: 0; min-width: 0; }
+.asp-campo label,
+.asp-campo legend {
+    display: block;
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.asp-campo .md-input { width: 100%; box-sizing: border-box; }
+
+.asp-aiuto {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+}
+.asp-contatore { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+.asp-colori { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.asp-colore {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    transition: transform 0.12s;
+}
+.asp-colore:hover { transform: scale(1.06); }
+.asp-colore:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.asp-colore--attivo { border-color: var(--surface); box-shadow: 0 0 0 2px var(--text-primary); }
+.asp-colore--predefinito {
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: inset 0 0 0 1px var(--border-color);
+}
+.asp-colore--predefinito.asp-colore--attivo { box-shadow: 0 0 0 2px var(--text-primary); }
+
+.asp-personalizzato {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+.asp-personalizzato input[type="color"] {
+    width: 44px;
+    height: 40px;
+    padding: 2px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--surface);
+    cursor: pointer;
+}
+.asp-campo .asp-hex { width: 120px; font-family: inherit; text-transform: lowercase; }
+.asp-hex--errore { border-color: var(--danger); }
+.asp-errore { margin: 6px 0 0; font-size: 0.8rem; color: var(--danger); }
+
+.asp-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.asp-link:hover { text-decoration: underline; }
+
+/* Anteprima: un telefono con la scelta associazione così come la vede il socio */
+.asp-anteprima { position: sticky; top: 16px; }
+.asp-anteprima-titolo { display: block; margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.asp-telefono {
+    overflow: hidden;
+    border-radius: 22px;
+    border: 6px solid var(--text-primary);
+    background: var(--surface-1, #f4f6f8);
+}
+.asp-telefono-testata {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 18px 14px 34px;
+    background: linear-gradient(135deg, var(--primary-active) 0%, var(--primary) 60%, var(--primary-hover) 100%);
+    color: #fff;
+}
+.asp-telefono-testata strong { font-size: 1.05rem; }
+.asp-telefono-testata span { font-size: 0.78rem; opacity: 0.8; }
+.asp-telefono-corpo { display: flex; flex-direction: column; gap: 10px; margin-top: -22px; padding: 0 10px 18px; }
+.asp-telefono-corpo .sd-assoc { min-height: 80px; padding: 12px 14px; gap: 12px; border-radius: 16px; cursor: default; }
+.asp-telefono-corpo .sd-assoc-logo { width: 48px; height: 48px; border-radius: 13px; font-size: 1.05rem; }
+.asp-telefono-corpo .sd-assoc-nome { font-size: 0.95rem; -webkit-line-clamp: 3; }
+
+.asp-azioni {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+.asp-azioni .btn-contained { display: inline-flex; align-items: center; gap: 8px; }
+
+.asp-nota { margin: 0; color: var(--text-secondary); }
+
+.asp-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+    .asp-pagina { padding: 16px; }
+    .asp-griglia { grid-template-columns: 1fr; gap: 24px; }
+    .asp-anteprima { position: static; max-width: 360px; }
+    .asp-azioni { position: sticky; bottom: 0; margin: 24px -16px -16px; padding: 12px 16px; background: var(--surface); }
+    .asp-azioni button { flex: 1; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .asp-colore, .asp-colore:hover { transition: none; transform: none; }
+}

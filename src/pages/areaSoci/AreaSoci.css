@@ -1545,3 +1545,16 @@
     .sd-assoc, .sd-assoc:active:not(:disabled) { transition: none; transform: none; }
     .sd-assoc--attesa, .sd-assoc-spinner { animation-duration: 2.4s; }
 }
+
+/* Scheda con il colore scelto dalla società (Configurazione → Aspetto) */
+.sd-assoc--colorata {
+    background: var(--assoc-colore);
+    color: var(--assoc-testo);
+}
+.sd-assoc--colorata:hover:not(:disabled) { border-color: transparent; }
+.sd-assoc--colorata .sd-assoc-luogo,
+.sd-assoc--colorata .sd-assoc-freccia { color: inherit; opacity: 0.8; }
+.sd-assoc--su-scuro .sd-assoc-logo:not(.sd-assoc-logo--img) { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.sd-assoc--su-chiaro .sd-assoc-logo:not(.sd-assoc-logo--img) { background: rgba(0, 0, 0, 0.08); color: #1a1a1a; }
+.sd-assoc--colorata.sd-assoc--apertura { border-color: var(--assoc-testo); }
+.sd-assoc--colorata .sd-assoc-spinner { border-color: rgba(127, 127, 127, 0.35); border-top-color: currentColor; }
