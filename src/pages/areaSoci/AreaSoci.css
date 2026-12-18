@@ -1538,7 +1538,7 @@
     .sd-assoc-lista { grid-template-columns: 1fr; gap: 10px; }
     .sd-assoc { min-height: 84px; padding: 14px 16px; gap: 14px; border-radius: 16px; }
     .sd-assoc-logo { width: 52px; height: 52px; border-radius: 14px; font-size: 1.15rem; }
-    .sd-assoc-nome { font-size: 1rem; }
+    .sd-assoc-nome { font-size: 1rem; -webkit-line-clamp: 3; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -387,7 +387,6 @@ export default function AreaSoci({ onLogout }) {
             <Routes>
                 <Route path="associazioni" element={multiSocieta ? (
                     <SceltaAssociazione
-                        nome={tokenPayload.nome || fallbackNome}
                         societa={societaScelta}
                         caricamento={!societaCaricate}
                         inApertura={inApertura}

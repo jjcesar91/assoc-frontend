@@ -32,13 +32,13 @@ function Logo({ societa }) {
     return <span className="sd-assoc-logo" aria-hidden="true">{iniziali(societa.denominazione)}</span>;
 }
 
-export default function SceltaAssociazione({ nome, societa, caricamento, inApertura, errore, onScegli }) {
+export default function SceltaAssociazione({ societa, caricamento, inApertura, errore, onScegli }) {
     return (
         <>
             <div className="sd-welcome">
                 <div className="sd-welcome-inner">
-                    <h1 className="sd-welcome-title">Ciao, {nome}!</h1>
-                    <p className="sd-welcome-sub">Sei socio di più associazioni: scegli quale aprire.</p>
+                    <h1 className="sd-welcome-title">Scegli l'associazione</h1>
+                    <p className="sd-welcome-sub">Sei socio di più associazioni: tocca quella che vuoi aprire. Puoi cambiarla in qualsiasi momento.</p>
                 </div>
             </div>
             <main className="sd-main" data-testid="scelta-associazione">
