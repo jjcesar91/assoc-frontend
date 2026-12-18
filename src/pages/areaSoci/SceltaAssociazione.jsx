@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
+import { IconaAssociazione, getIconaAssociazione } from './iconeAssociazione';
 
 // Pre-dashboard dell'Area Soci per chi è socio di più associazioni: una scheda
 // per associazione; toccandola si apre la home dell'Area Soci di quella società.
@@ -20,8 +21,16 @@ export function iniziali(nome) {
     return scelte.slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
 }
 
+// Priorità: icona scelta in Configurazione → Frontend Soci, poi logo, poi iniziali
 function Logo({ societa, nome }) {
     const [errore, setErrore] = useState(false);
+    if (getIconaAssociazione(societa.area_soci_icona)) {
+        return (
+            <span className="sd-assoc-logo sd-assoc-logo--icona" aria-hidden="true">
+                <IconaAssociazione id={societa.area_soci_icona} size={30} />
+            </span>
+        );
+    }
     if (societa.logo_path && !errore) {
         return (
             <span className="sd-assoc-logo sd-assoc-logo--img">
@@ -47,7 +56,7 @@ export function testoSuColore(hex) {
 }
 
 // Scheda di un'associazione nella pre-dashboard. Colore e testo sono configurabili
-// dalla società in Configurazione → Aspetto (area_soci_colore, area_soci_testo).
+// dalla società in Configurazione → Frontend Soci (area_soci_colore, _testo, _icona, _mostra_luogo).
 // Con `anteprima` è solo visiva (pagina di configurazione).
 export function SchedaAssociazione({ societa: s, apertura = false, disabled = false, onClick, anteprima = false }) {
     const colore = isColoreValido(s.area_soci_colore) ? s.area_soci_colore : null;
@@ -62,7 +71,7 @@ export function SchedaAssociazione({ societa: s, apertura = false, disabled = fa
             <Logo societa={s} nome={nome} />
             <span className="sd-assoc-testo">
                 <span className="sd-assoc-nome">{nome}</span>
-                {s.comune && <span className="sd-assoc-luogo"><MapPin size={13} />{s.comune}</span>}
+                {s.comune && s.area_soci_mostra_luogo !== false && <span className="sd-assoc-luogo"><MapPin size={13} />{s.comune}</span>}
             </span>
             {apertura
                 ? <span className="sd-assoc-spinner" role="status" aria-label="Apertura in corso" />

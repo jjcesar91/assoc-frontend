@@ -215,7 +215,7 @@ function App() {
             </Layout>
           ) : <Navigate to="/login" />} />
           <Route path="/societa/aspetto" element={isAuthenticated && !isSocio ? (
-            <Layout onLogout={handleLogout} title="Aspetto">
+            <Layout onLogout={handleLogout} title="Frontend Soci">
               <SocietaAspetto />
             </Layout>
           ) : <Navigate to="/login" />} />

@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Save, RotateCcw, Check } from 'lucide-react';
 import { useSocieta } from '../data/SocietaContext';
-import { SchedaAssociazione, isColoreValido, testoSuColore } from './areaSoci/SceltaAssociazione';
+import { SchedaAssociazione, isColoreValido, testoSuColore, iniziali } from './areaSoci/SceltaAssociazione';
+import { ICONE_ASSOCIAZIONE, IconaAssociazione } from './areaSoci/iconeAssociazione';
 import './areaSoci/AreaSoci.css';
 import './SocietaAspetto.css';
 
-// Configurazione → Aspetto: come appare la società nella scelta dell'associazione
+// Configurazione → Frontend Soci: come appare la società nella scelta dell'associazione
 // dell'Area Soci (soci iscritti a più associazioni con la stessa email).
 
 const MAX_TESTO = 80;
@@ -26,6 +27,8 @@ const COLORI = [
 const valoriDa = (societa) => ({
     colore: societa?.area_soci_colore || '',
     testo: societa?.area_soci_testo || '',
+    icona: societa?.area_soci_icona || '',
+    mostraLuogo: societa?.area_soci_mostra_luogo !== false,
 });
 
 export default function SocietaAspetto() {
@@ -47,7 +50,8 @@ export default function SocietaAspetto() {
     }, [societa]);
 
     const salvati = valoriDa(societa);
-    const modificato = valori.colore !== salvati.colore || valori.testo.trim() !== salvati.testo;
+    const modificato = valori.colore !== salvati.colore || valori.testo.trim() !== salvati.testo
+        || valori.icona !== salvati.icona || valori.mostraLuogo !== salvati.mostraLuogo;
     const hexNonValido = hexDigitato !== '' && !isColoreValido(hexDigitato);
 
     const scegliColore = (hex) => {
@@ -78,7 +82,12 @@ export default function SocietaAspetto() {
             const res = await fetch(`/users/api/societa/${societa.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ area_soci_colore: valori.colore || '', area_soci_testo: valori.testo.trim() }),
+                body: JSON.stringify({
+                    area_soci_colore: valori.colore || '',
+                    area_soci_testo: valori.testo.trim(),
+                    area_soci_icona: valori.icona || '',
+                    area_soci_mostra_luogo: valori.mostraLuogo,
+                }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || data.message || 'Salvataggio non riuscito.');
@@ -95,12 +104,20 @@ export default function SocietaAspetto() {
         return <div className="asp-pagina"><p className="asp-nota">Seleziona una società per configurarne l'aspetto.</p></div>;
     }
 
-    const anteprima = { ...societa, area_soci_colore: valori.colore || null, area_soci_testo: valori.testo };
+    const anteprima = {
+        ...societa,
+        area_soci_colore: valori.colore || null,
+        area_soci_testo: valori.testo,
+        area_soci_icona: valori.icona || null,
+        area_soci_mostra_luogo: valori.mostraLuogo,
+    };
+    const aggiorna = (campo, valore) => { setValori(v => ({ ...v, [campo]: valore })); setMessaggio(null); };
+    const nomeMostrato = valori.testo.trim() || societa.denominazione;
 
     return (
         <div className="asp-pagina">
             <header className="asp-intestazione">
-                <h2>Aspetto nell'Area Soci</h2>
+                <h2>Frontend Soci</h2>
                 <p>
                     Chi è socio di più associazioni, all'accesso all'Area Soci sceglie quale aprire da un elenco di pulsanti.
                     Qui decidi come appare il pulsante di questa società: <strong>{societa.denominazione}</strong>
@@ -131,6 +148,66 @@ export default function SocietaAspetto() {
                             <span>Lascia vuoto per mostrare il nome della società.</span>
                             <span className="asp-contatore">{valori.testo.length}/{MAX_TESTO}</span>
                         </div>
+                    </div>
+
+                    <fieldset className="asp-campo">
+                        <legend>Icona</legend>
+                        <div className="asp-icone" role="radiogroup" aria-label="Icona del pulsante">
+                            <button
+                                type="button"
+                                role="radio"
+                                aria-checked={!valori.icona}
+                                className={`asp-icona asp-icona--iniziali${!valori.icona ? ' asp-icona--attiva' : ''}`}
+                                onClick={() => aggiorna('icona', '')}
+                                title="Nessuna icona: iniziali"
+                            >
+                                <span aria-hidden="true">{iniziali(nomeMostrato)}</span>
+                                <span className="asp-sr">Nessuna icona, mostra le iniziali</span>
+                            </button>
+                            {ICONE_ASSOCIAZIONE.map(i => {
+                                const attiva = valori.icona === i.id;
+                                return (
+                                    <button
+                                        key={i.id}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={attiva}
+                                        className={`asp-icona${attiva ? ' asp-icona--attiva' : ''}`}
+                                        onClick={() => aggiorna('icona', i.id)}
+                                        title={i.etichetta}
+                                    >
+                                        <IconaAssociazione id={i.id} size={24} />
+                                        <span className="asp-sr">{i.etichetta}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <p className="asp-aiuto">
+                            {valori.icona
+                                ? `Icona scelta: ${ICONE_ASSOCIAZIONE.find(i => i.id === valori.icona)?.etichetta}. Prende il posto delle iniziali e del logo.`
+                                : 'Senza icona il pulsante mostra il logo della società, se caricato, altrimenti le iniziali.'}
+                        </p>
+                    </fieldset>
+
+                    <div className="asp-campo">
+                        <span className="asp-etichetta" id="asp-luogo-label">Posizione</span>
+                        <label className="asp-interruttore">
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                checked={valori.mostraLuogo}
+                                onChange={(e) => aggiorna('mostraLuogo', e.target.checked)}
+                                aria-labelledby="asp-luogo-label"
+                                aria-describedby="asp-luogo-aiuto"
+                            />
+                            <span className="asp-interruttore-binario" aria-hidden="true" />
+                            <span>Mostra il comune sotto il nome</span>
+                        </label>
+                        <p id="asp-luogo-aiuto" className="asp-aiuto">
+                            {societa.comune
+                                ? `Comune in anagrafica: ${societa.comune}.`
+                                : 'In anagrafica non è indicato un comune: il pulsante non mostrerà la posizione.'}
+                        </p>
                     </div>
 
                     <fieldset className="asp-campo">
