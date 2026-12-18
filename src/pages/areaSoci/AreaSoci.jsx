@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Routes, Route, Navigate, Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useNavigate, useParams } from 'react-router-dom';
 import {
     LogOut, User, ArrowLeft, ArrowLeftCircle, Activity, ChevronRight,
-    CreditCard, BookOpen, ShoppingBag, Receipt, MessageSquare, IdCard, HelpCircle, Repeat,
+    CreditCard, BookOpen, ShoppingBag, Receipt, MessageSquare, IdCard, HelpCircle,
 } from 'lucide-react';
 import { SEZIONI, statoSezioni as calcolaStatoSezioni } from './sezioni';
 import { useAreaSoci, isRicevutaDaCompletare } from './useAreaSoci';
@@ -79,12 +79,17 @@ function riepilogo(key, d) {
     }
 }
 
-function Home({ dati, stato, nome }) {
+function Home({ dati, stato, nome, multiSocieta }) {
     const app = SEZIONI.filter(s => stato[s.key] !== 'nascosta');
     return (
         <>
             <div className="sd-welcome">
                 <div className="sd-welcome-inner">
+                    {multiSocieta && (
+                        <Link to={PERCORSO_SCELTA} className="sd-back sd-back--associazioni" data-testid="cambia-associazione">
+                            <ArrowLeft size={18} /><span>Le tue associazioni</span>
+                        </Link>
+                    )}
                     <h1 className="sd-welcome-title">Ciao, {nome}!</h1>
                     {dati.societa?.denominazione && <p className="sd-welcome-sub">{dati.societa.denominazione}</p>}
                 </div>
@@ -201,7 +206,7 @@ function Sezione({ dati, stato }) {
 }
 
 // Contenuto legato al socio della sessione: rimontato (key) al cambio società
-function AreaSociContenuto({ socioId, societaIdToken, fallbackNome, onNome }) {
+function AreaSociContenuto({ socioId, societaIdToken, fallbackNome, onNome, multiSocieta }) {
     const dati = useAreaSoci({ socioId, societaIdToken });
     const stato = useMemo(() => calcolaStatoSezioni({
         socio: dati.socio,
@@ -217,7 +222,7 @@ function AreaSociContenuto({ socioId, societaIdToken, fallbackNome, onNome }) {
 
     return (
         <Routes>
-            <Route index element={<Home dati={dati} stato={stato} nome={nomeBreve || fallbackNome} />} />
+            <Route index element={<Home dati={dati} stato={stato} nome={nomeBreve || fallbackNome} multiSocieta={multiSocieta} />} />
             <Route path=":sezione" element={<Sezione dati={dati} stato={stato} />} />
             <Route path="*" element={<Navigate to="/area-soci" replace />} />
         </Routes>
@@ -234,7 +239,6 @@ export default function AreaSoci({ onLogout }) {
     const societaIds = Array.isArray(tokenPayload.societaIds) ? tokenPayload.societaIds : [];
     const activeSocietaId = tokenPayload.societaId ?? null;
 
-    const location = useLocation();
     const multiSocieta = societaIds.length > 1;
     const [societaList, setSocietaList] = useState([]);
     const [societaCaricate, setSocietaCaricate] = useState(false);
@@ -242,7 +246,6 @@ export default function AreaSoci({ onLogout }) {
     const [erroreScelta, setErroreScelta] = useState('');
     const [scelta, setScelta] = useState(() => sessionStorage.getItem(CHIAVE_SCELTA_ASSOCIAZIONE));
     const sceltaFatta = scelta != null && scelta === String(activeSocietaId);
-    const inSceltaAssociazione = location.pathname.replace(/\/$/, '') === PERCORSO_SCELTA;
     const [intestazione, setIntestazione] = useState({ nome: '', sesso: null });
     const onNome = useMemo(() => (nome, sesso) => setIntestazione({ nome, sesso }), []);
 
@@ -346,18 +349,6 @@ export default function AreaSoci({ onLogout }) {
                     </Link>
 
                     <div className="sd-header-user">
-                        {multiSocieta && !inSceltaAssociazione && (
-                            <Link
-                                to={PERCORSO_SCELTA}
-                                className="sd-cambia-btn"
-                                title="Cambia associazione"
-                                aria-label="Cambia associazione"
-                                data-testid="cambia-associazione"
-                            >
-                                <Repeat size={16} />
-                                <span>Cambia associazione</span>
-                            </Link>
-                        )}
                         <Link
                             to="/area-soci/profilo"
                             className="sd-avatar"
@@ -401,6 +392,7 @@ export default function AreaSoci({ onLogout }) {
                         societaIdToken={activeSocietaId}
                         fallbackNome={fallbackNome}
                         onNome={onNome}
+                        multiSocieta={multiSocieta}
                     />
                 )} />
             </Routes>

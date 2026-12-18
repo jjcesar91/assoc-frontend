@@ -1392,25 +1392,9 @@
     .sd-societa-select { max-width: 130px; }
 }
 
-/* ── Cambio associazione (header) ────────────────────────────────────── */
-.sd-cambia-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    background: rgba(255, 255, 255, 0.15);
-    color: #fff;
-    font-size: 0.82rem;
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background 0.15s;
-}
-.sd-cambia-btn:hover { background: rgba(255, 255, 255, 0.28); }
-.sd-cambia-btn:focus-visible,
+/* ── Ritorno alla scelta associazione (home, socio di più associazioni) ── */
+.sd-back--associazioni { margin-bottom: 14px; }
+.sd-back:focus-visible,
 .sd-logout-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ── Pre-dashboard: scelta dell'associazione ─────────────────────────── */
@@ -1533,8 +1517,6 @@
 }
 
 @media (max-width: 600px) {
-    .sd-cambia-btn { padding: 6px 8px; }
-    .sd-cambia-btn span { display: none; }
     .sd-assoc-lista { grid-template-columns: 1fr; gap: 10px; }
     .sd-assoc { min-height: 84px; padding: 14px 16px; gap: 14px; border-radius: 16px; }
     .sd-assoc-logo { width: 52px; height: 52px; border-radius: 14px; font-size: 1.15rem; }
