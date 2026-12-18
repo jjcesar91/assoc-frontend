@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Routes, Route, Navigate, Link, useNavigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
     LogOut, User, ArrowLeft, ArrowLeftCircle, Activity, ChevronRight,
-    CreditCard, BookOpen, ShoppingBag, Receipt, MessageSquare, IdCard, HelpCircle,
+    CreditCard, BookOpen, ShoppingBag, Receipt, MessageSquare, IdCard, HelpCircle, Repeat,
 } from 'lucide-react';
 import { SEZIONI, statoSezioni as calcolaStatoSezioni } from './sezioni';
 import { useAreaSoci, isRicevutaDaCompletare } from './useAreaSoci';
@@ -14,6 +14,7 @@ import SezioneRicevute from './SezioneRicevute';
 import SezioneComunicazioni from './SezioneComunicazioni';
 import SezioneProfilo from './SezioneProfilo';
 import SezioneAiuto from './SezioneAiuto';
+import SceltaAssociazione from './SceltaAssociazione';
 import './AreaSoci.css';
 
 // Area Soci (frontend del socio): una home con le sezioni come "app" da toccare,
@@ -36,6 +37,11 @@ const decodeTokenPayload = () => {
         return JSON.parse(atob(t.split('.')[1])) || {};
     } catch { return {}; }
 };
+
+// Socio di più associazioni: a ogni login si sceglie quale aprire. La scelta vale
+// per la scheda del browser (sessionStorage) e viene azzerata a login e logout (App.jsx).
+export const CHIAVE_SCELTA_ASSOCIAZIONE = 'area_soci_associazione_scelta';
+const PERCORSO_SCELTA = '/area-soci/associazioni';
 
 const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
 
@@ -228,46 +234,77 @@ export default function AreaSoci({ onLogout }) {
     const societaIds = Array.isArray(tokenPayload.societaIds) ? tokenPayload.societaIds : [];
     const activeSocietaId = tokenPayload.societaId ?? null;
 
+    const location = useLocation();
+    const multiSocieta = societaIds.length > 1;
     const [societaList, setSocietaList] = useState([]);
-    const [switching, setSwitching] = useState(false);
+    const [societaCaricate, setSocietaCaricate] = useState(false);
+    const [inApertura, setInApertura] = useState(null);
+    const [erroreScelta, setErroreScelta] = useState('');
+    const [scelta, setScelta] = useState(() => sessionStorage.getItem(CHIAVE_SCELTA_ASSOCIAZIONE));
+    const sceltaFatta = scelta != null && scelta === String(activeSocietaId);
+    const inSceltaAssociazione = location.pathname.replace(/\/$/, '') === PERCORSO_SCELTA;
     const [intestazione, setIntestazione] = useState({ nome: '', sesso: null });
     const onNome = useMemo(() => (nome, sesso) => setIntestazione({ nome, sesso }), []);
 
-    // Denominazioni delle società consentite (per la tendina di cambio società)
+    // Denominazioni, logo e comune delle società consentite (per la pre-dashboard)
     useEffect(() => {
-        if (societaIds.length <= 1) return;
+        if (!multiSocieta) return;
         fetch('/users/api/societa')
             .then(r => (r.ok ? r.json() : []))
             .then(list => setSocietaList(Array.isArray(list) ? list : []))
-            .catch(() => {});
-    }, [societaIds.length]);
+            .catch(() => {})
+            .finally(() => setSocietaCaricate(true));
+    }, [multiSocieta]);
+
+    const societaScelta = useMemo(() => {
+        const perId = new Map(societaList.map(s => [s.id, s]));
+        return societaIds
+            .map(id => perId.get(id) || { id })
+            .sort((a, b) => (a.denominazione || '').localeCompare(b.denominazione || '', 'it', { sensitivity: 'base' }));
+    }, [societaList, societaIds]);
 
     // Cambio società: riemette il token per la riga socio della società scelta;
     // il contenuto viene rimontato e ricarica i dati del nuovo socio.
-    const handleSwitchSocieta = async (newId) => {
-        const parsed = parseInt(newId, 10);
-        if (!Number.isInteger(parsed) || parsed === activeSocietaId || switching) return;
-        setSwitching(true);
+    const segnaScelta = (id) => {
+        sessionStorage.setItem(CHIAVE_SCELTA_ASSOCIAZIONE, String(id));
+        setScelta(String(id));
+    };
+
+    const handleScegliAssociazione = async (id) => {
+        if (inApertura != null) return;
+        setErroreScelta('');
+        if (id === activeSocietaId) {
+            segnaScelta(id);
+            navigate('/area-soci');
+            return;
+        }
+        setInApertura(id);
         try {
             const res = await fetch('/auth/api/switch-societa', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ societaId: parsed }),
+                body: JSON.stringify({ societaId: id }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok && data.accessToken) {
                 localStorage.setItem('token', data.accessToken);
                 if (data.refreshToken) localStorage.setItem('refresh_token', data.refreshToken);
+                segnaScelta(id);
                 setTokenPayload(decodeTokenPayload());
                 window.dispatchEvent(new Event('session-updated'));
                 navigate('/area-soci');
+            } else {
+                setErroreScelta(data.error || 'Non è stato possibile aprire questa associazione. Riprova.');
             }
-        } catch { /* noop */ } finally {
-            setSwitching(false);
+        } catch {
+            setErroreScelta('Connessione non riuscita: controlla la rete e riprova.');
+        } finally {
+            setInApertura(null);
         }
     };
 
     const handleLogout = () => {
+        sessionStorage.removeItem(CHIAVE_SCELTA_ASSOCIAZIONE);
         if (onLogout) onLogout();
         else {
             localStorage.removeItem('token');
@@ -309,20 +346,17 @@ export default function AreaSoci({ onLogout }) {
                     </Link>
 
                     <div className="sd-header-user">
-                        {societaIds.length > 1 && (
-                            <select
-                                className="sd-societa-select"
-                                value={activeSocietaId ?? ''}
-                                onChange={(e) => handleSwitchSocieta(e.target.value)}
-                                disabled={switching}
+                        {multiSocieta && !inSceltaAssociazione && (
+                            <Link
+                                to={PERCORSO_SCELTA}
+                                className="sd-cambia-btn"
                                 title="Cambia associazione"
                                 aria-label="Cambia associazione"
+                                data-testid="cambia-associazione"
                             >
-                                {[...societaList]
-                                    .filter(s => societaIds.includes(s.id))
-                                    .sort((a, b) => (a.denominazione || '').localeCompare(b.denominazione || '', 'it', { sensitivity: 'base' }))
-                                    .map(s => <option key={s.id} value={s.id}>{s.denominazione}</option>)}
-                            </select>
+                                <Repeat size={16} />
+                                <span>Cambia associazione</span>
+                            </Link>
                         )}
                         <Link
                             to="/area-soci/profilo"
@@ -350,13 +384,27 @@ export default function AreaSoci({ onLogout }) {
                 </div>
             </header>
 
-            <AreaSociContenuto
-                key={`${socioId}-${activeSocietaId}`}
-                socioId={socioId}
-                societaIdToken={activeSocietaId}
-                fallbackNome={fallbackNome}
-                onNome={onNome}
-            />
+            <Routes>
+                <Route path="associazioni" element={multiSocieta ? (
+                    <SceltaAssociazione
+                        nome={tokenPayload.nome || fallbackNome}
+                        societa={societaScelta}
+                        caricamento={!societaCaricate}
+                        inApertura={inApertura}
+                        errore={erroreScelta}
+                        onScegli={handleScegliAssociazione}
+                    />
+                ) : <Navigate to="/area-soci" replace />} />
+                <Route path="*" element={multiSocieta && !sceltaFatta ? <Navigate to={PERCORSO_SCELTA} replace /> : (
+                    <AreaSociContenuto
+                        key={`${socioId}-${activeSocietaId}`}
+                        socioId={socioId}
+                        societaIdToken={activeSocietaId}
+                        fallbackNome={fallbackNome}
+                        onNome={onNome}
+                    />
+                )} />
+            </Routes>
         </div>
     );
 }

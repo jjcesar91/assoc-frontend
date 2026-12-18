@@ -118,6 +118,7 @@ function App() {
 
   const handleLogin = async (accessToken, refreshToken) => {
     localStorage.removeItem('selectedSocietaId');
+    sessionStorage.removeItem('area_soci_associazione_scelta'); // nuova scelta dell'associazione in Area Soci
     localStorage.setItem('token', accessToken);
     if (refreshToken) {
       localStorage.setItem('refresh_token', refreshToken);
@@ -138,6 +139,7 @@ function App() {
 
   const handleLogout = () => {
     clearSession();
+    sessionStorage.removeItem('area_soci_associazione_scelta');
     setIsAuthenticated(false);
     setUserRole('user');
   };

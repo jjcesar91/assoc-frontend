@@ -1391,3 +1391,157 @@
     .sd-profilo-riga { grid-template-columns: 1fr; gap: 2px; }
     .sd-societa-select { max-width: 130px; }
 }
+
+/* ── Cambio associazione (header) ────────────────────────────────────── */
+.sd-cambia-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s;
+}
+.sd-cambia-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.sd-cambia-btn:focus-visible,
+.sd-logout-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ── Pre-dashboard: scelta dell'associazione ─────────────────────────── */
+.sd-assoc-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+}
+
+.sd-assoc {
+    width: 100%;
+    min-height: 96px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.04);
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.sd-assoc:hover:not(:disabled) {
+    border-color: var(--primary-container);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+.sd-assoc:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sd-assoc:active:not(:disabled) { transform: scale(0.98); }
+.sd-assoc:disabled { cursor: default; }
+.sd-assoc:disabled:not(.sd-assoc--apertura) { opacity: 0.55; }
+.sd-assoc--apertura { border-color: var(--primary); }
+
+/* Il logo dell'associazione, o le sue iniziali: è ciò che la fa riconoscere a colpo d'occhio */
+.sd-assoc-logo {
+    flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-container);
+    color: var(--primary-active);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+.sd-assoc-logo--img {
+    background: #fff;
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+.sd-assoc-logo--img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 6px;
+    box-sizing: border-box;
+}
+
+.sd-assoc-testo {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.sd-assoc-nome {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.sd-assoc-luogo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.82rem;
+    color: var(--text-tertiary);
+}
+.sd-assoc-freccia { flex-shrink: 0; color: var(--text-tertiary); }
+
+.sd-assoc-spinner {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--primary-container);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: sd-assoc-gira 0.8s linear infinite;
+}
+@keyframes sd-assoc-gira { to { transform: rotate(360deg); } }
+
+.sd-assoc--attesa {
+    min-height: 96px;
+    border-radius: 18px;
+    background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%);
+    background-size: 200% 100%;
+    animation: sd-app-attesa 1.2s ease-in-out infinite;
+}
+
+.sd-assoc-errore {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--danger-container);
+    color: var(--on-danger-container);
+    font-size: 0.88rem;
+}
+
+@media (max-width: 600px) {
+    .sd-cambia-btn { padding: 6px 8px; }
+    .sd-cambia-btn span { display: none; }
+    .sd-assoc-lista { grid-template-columns: 1fr; gap: 10px; }
+    .sd-assoc { min-height: 84px; padding: 14px 16px; gap: 14px; border-radius: 16px; }
+    .sd-assoc-logo { width: 52px; height: 52px; border-radius: 14px; font-size: 1.15rem; }
+    .sd-assoc-nome { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sd-assoc, .sd-assoc:active:not(:disabled) { transition: none; transform: none; }
+    .sd-assoc--attesa, .sd-assoc-spinner { animation-duration: 2.4s; }
+}
