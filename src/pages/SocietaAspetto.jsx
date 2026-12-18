@@ -103,7 +103,7 @@ export default function SocietaAspetto() {
                 <h2>Aspetto nell'Area Soci</h2>
                 <p>
                     Chi è socio di più associazioni, all'accesso all'Area Soci sceglie quale aprire da un elenco di pulsanti.
-                    Qui decidi come appare il pulsante di <strong>{societa.denominazione}</strong>.
+                    Qui decidi come appare il pulsante di questa società: <strong>{societa.denominazione}</strong>
                 </p>
             </header>
 

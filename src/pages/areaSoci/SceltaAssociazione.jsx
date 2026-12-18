@@ -20,7 +20,7 @@ export function iniziali(nome) {
     return scelte.slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
 }
 
-function Logo({ societa }) {
+function Logo({ societa, nome }) {
     const [errore, setErrore] = useState(false);
     if (societa.logo_path && !errore) {
         return (
@@ -29,7 +29,7 @@ function Logo({ societa }) {
             </span>
         );
     }
-    return <span className="sd-assoc-logo" aria-hidden="true">{iniziali(societa.denominazione)}</span>;
+    return <span className="sd-assoc-logo" aria-hidden="true">{iniziali(nome)}</span>;
 }
 
 // Colore del testo leggibile su uno sfondo #rrggbb (contrasto WCAG più alto tra bianco e scuro)
@@ -59,7 +59,7 @@ export function SchedaAssociazione({ societa: s, apertura = false, disabled = fa
     const nome = (s.area_soci_testo || '').trim() || s.denominazione || `Associazione ${s.id}`;
     const contenuto = (
         <>
-            <Logo societa={s} />
+            <Logo societa={s} nome={nome} />
             <span className="sd-assoc-testo">
                 <span className="sd-assoc-nome">{nome}</span>
                 {s.comune && <span className="sd-assoc-luogo"><MapPin size={13} />{s.comune}</span>}
