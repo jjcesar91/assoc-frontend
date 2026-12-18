@@ -86,8 +86,8 @@ function Home({ dati, stato, nome, multiSocieta }) {
             <div className="sd-welcome">
                 <div className="sd-welcome-inner">
                     {multiSocieta && (
-                        <Link to={PERCORSO_SCELTA} className="sd-back sd-back--associazioni" data-testid="cambia-associazione">
-                            <ArrowLeft size={18} /><span>Le tue associazioni</span>
+                        <Link to={PERCORSO_SCELTA} className="sd-back sd-back--associazioni" aria-label="Indietro, alla scelta dell'associazione" data-testid="cambia-associazione">
+                            <ArrowLeft size={18} /><span>Indietro</span>
                         </Link>
                     )}
                     <h1 className="sd-welcome-title">Ciao, {nome}!</h1>
