@@ -98,8 +98,7 @@ export default function SceltaAssociazione({ societa, caricamento, inApertura, e
         <>
             <div className="sd-welcome">
                 <div className="sd-welcome-inner">
-                    <h1 className="sd-welcome-title">Scegli l'associazione</h1>
-                    <p className="sd-welcome-sub">Sei socio di più associazioni: tocca quella che vuoi aprire. Puoi cambiarla in qualsiasi momento.</p>
+                    <h1 className="sd-welcome-title">Seleziona accesso</h1>
                 </div>
             </div>
             <main className="sd-main" data-testid="scelta-associazione">

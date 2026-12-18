@@ -275,8 +275,7 @@ export default function SocietaAspetto() {
                     <span className="asp-anteprima-titolo">Anteprima</span>
                     <div className="asp-telefono">
                         <div className="asp-telefono-testata">
-                            <strong>Scegli l'associazione</strong>
-                            <span>Sei socio di più associazioni: tocca quella che vuoi aprire.</span>
+                            <strong>Seleziona accesso</strong>
                         </div>
                         <div className="asp-telefono-corpo">
                             <SchedaAssociazione societa={anteprima} anteprima />
