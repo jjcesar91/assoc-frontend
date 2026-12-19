@@ -293,8 +293,8 @@ const Ricevute = () => {
             showAlert('Impossibile caricare il supporto Excel.', 'Errore');
             return;
         }
-        // L'import NON crea ricevute: sostituisce le voci di ricevute già esistenti,
-        // cercate per numero esatto (es. "12/2026"). Più righe con lo stesso NUM RIC
+        // Le ricevute già esistenti (stesso numero, es. "12/2026") hanno le voci sostituite;
+        // le altre vengono create solo con "Crea le ricevute mancanti". Più righe con lo stesso NUM RIC
         // = più voci della stessa ricevuta; il totale diventa la somma degli importi.
         const anno = new Date().getFullYear();
         const rows = [
@@ -307,13 +307,14 @@ const Ricevute = () => {
         ws['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 28 }, { wch: 28 }, { wch: 10 }, { wch: 8 }];
         const istruzioni = XLSX.utils.aoa_to_sheet([
             ['Istruzioni'],
-            ['Importa ricevute aggiorna le voci di ricevute GIÀ ESISTENTI: non ne crea di nuove.'],
-            ['NUM RIC: numero della ricevuta esattamente come in elenco (es. 12/2026). Se non esiste, la riga viene saltata.'],
+            ['Le ricevute già presenti nel gestionale vengono aggiornate. Le altre vengono create solo se in anteprima attivi "Crea le ricevute mancanti".'],
+            ['NUM RIC: numero della ricevuta esattamente come in elenco (es. 12/2026, o 12/2026-27 con anno associativo). L\'anno deve corrispondere alla data.'],
             ['Più righe con lo stesso NUM RIC diventano più voci della stessa ricevuta; l\'importo totale è la somma.'],
             ['Le voci presenti sulla ricevuta vengono SOSTITUITE da quelle del file.'],
             ['QUOTA: descrizione della voce; viene abbinata in automatico a un prodotto del catalogo (modificabile in anteprima).'],
             ['VALIDO: 1 = importa la riga, 0 = ignora. Vuoto = 1.'],
-            ['DATA e INTESTATARIO sono solo informativi: non modificano la ricevuta.'],
+            ['DATA e INTESTATARIO: usati per le ricevute create (data come giorno/mese/anno); non modificano quelle già presenti.'],
+            ['Se INTESTATARIO corrisponde a un socio, la ricevuta creata viene collegata al socio. Modalità di pagamento e conto si scelgono in anteprima.'],
         ]);
         istruzioni['!cols'] = [{ wch: 110 }];
         const wb = XLSX.utils.book_new();

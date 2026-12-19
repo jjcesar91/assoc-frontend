@@ -386,7 +386,7 @@ export const FAQ_CATEGORIES = [
                 aCosaServe: 'Permette di popolare massivamente le ricevute a partire da un export di un altro sistema, invece di reinserirle a mano.',
                 procedimento: [
                     'Per un file nel formato di export di Odoo, usa "Importa da Odoo".',
-                    'Per un\'importazione massiva di movimenti di Prima Nota o di singole voci ricevuta da file, usa "Importa ricevute".',
+                    'Per un file Excel o CSV usa "Importa ricevute" (il modello è in "Altre azioni" → "Scarica template .xlsx"): aggiorna le ricevute già presenti e, attivando "Crea le ricevute mancanti" in anteprima, crea le altre con numero, data e intestatario del file.',
                 ],
                 erroriComuni: [
                     '"Importa da Odoo" è visibile solo agli utenti Superuser: se non la vedi, non è un errore ma una restrizione di ruolo.',

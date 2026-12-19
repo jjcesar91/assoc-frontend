@@ -1,5 +1,8 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { X, Upload, Check, AlertTriangle, ChevronRight, FileText } from 'lucide-react';
+import { leggiData, leggiImporto, leggiNumeroRicevuta, rigaValida } from '../utils/importRicevute';
+import { formatDateIT } from '../utils/dateUtils';
+import { contiPerModalita, contoDopoCambioModalita, contoPredefinito, modalitaDisponibili, modalitaPerConto } from '../utils/modalitaPagamento';
 
 // ---------------------------------------------------------------------------
 // Lazy-load xlsx from CDN
@@ -25,7 +28,7 @@ function normalizeRow(obj) {
     const out = {};
     for (const [k, v] of Object.entries(obj)) {
         const key = k.trim().toUpperCase().replace(/\s+/g, ' ');
-        if (key === 'NUM RIC' || key === 'NUMRIC' || key === 'NUM_RIC') out['NUM RIC'] = String(v ?? '').trim();
+        if (key === 'NUM RIC' || key === 'NUMRIC' || key === 'NUM_RIC') out['NUM RIC'] = leggiNumeroRicevuta(v);
         else if (key === 'DATA') out['DATA'] = String(v ?? '').trim();
         else if (key === 'INTESTATARIO') out['INTESTATARIO'] = String(v ?? '').trim();
         else if (key === 'QUOTA') out['QUOTA'] = String(v ?? '').trim();
@@ -160,6 +163,16 @@ function inferQuoteType(quota) {
     return 'generic';
 }
 
+// Ricevute inviate per richiesta durante l'import (l'avanzamento procede a blocchi)
+const BLOCCO = 20;
+
+const ESITI = {
+    creata: { label: 'Da creare', color: 'var(--success)', bg: 'var(--success-container)' },
+    aggiornata: { label: 'Da aggiornare', color: 'var(--primary-hover)', bg: 'var(--info-container)' },
+    non_trovata: { label: 'Non presente', color: 'var(--text-secondary)', bg: 'var(--surface-1)' },
+    errore: { label: 'Errore', color: 'var(--danger)', bg: 'var(--danger-container)' },
+};
+
 // ---------------------------------------------------------------------------
 // Step indicator
 // ---------------------------------------------------------------------------
@@ -205,12 +218,18 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
     // Mappa: numero_ricevuta → { product_id, quote_types } per override manuale per riga del file
     const [productOverrides, setProductOverrides] = useState({});
     const [importing, setImporting] = useState(false);
-    const [importResult, setImportResult] = useState(null);
-    const [importProgress, setImportProgress] = useState(null); // { total, current, aggiornati, nonTrovati, errori[], logs[], done }
-    const [importLogFilters, setImportLogFilters] = useState({ aggiornati: true, nonTrovati: true, errori: true });
+    const [importProgress, setImportProgress] = useState(null); // { total, current, creati, aggiornati, nonTrovati, errori, logs[], done }
+    const [importLogFilters, setImportLogFilters] = useState({ creati: true, aggiornati: true, nonTrovati: true, errori: true });
     const importLogRef = useRef(null);
     const fileInputRef = useRef(null);
     const [dragging, setDragging] = useState(false);
+    // Creazione delle ricevute non presenti nel gestionale
+    const [creaMancanti, setCreaMancanti] = useState(false);
+    const [conti, setConti] = useState([]);
+    const [modalita, setModalita] = useState('');
+    const [conto, setConto] = useState('');
+    // Esito previsto per ogni ricevuta, calcolato dal server senza scrivere nulla
+    const [anteprima, setAnteprima] = useState({ loading: false, errore: null, esiti: {} });
 
     // Raggruppa le righe per NUM RIC
     const groups = useMemo(() => {
@@ -241,11 +260,66 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
         return map;
     }, [rows, products]);
 
+    const items = useMemo(() => groups.map(g => ({
+        numero_ricevuta: g.numeroRicevuta,
+        rows: g.righe.map(row => {
+            const key = `${row['NUM RIC']}|${row['QUOTA']}`;
+            const prod = productOverrides[key] !== undefined
+                ? products.find(p => p.id === productOverrides[key]) || null
+                : rowProducts[key];
+            const quota = stripLeadingDash(row['QUOTA']);
+            return {
+                quota,
+                importo: leggiImporto(row['IMPORTO']),
+                valido: rigaValida(row['VALIDO']) ? 1 : 0,
+                product_id: prod?.id || null,
+                quote_types: prod?.type || inferQuoteType(quota),
+                data: leggiData(row['DATA']),
+                intestatario: row['INTESTATARIO'] || null,
+            };
+        }),
+    })), [groups, products, productOverrides, rowProducts]);
+
+    const inviaImport = async (body, signal) => {
+        const token = localStorage.getItem('token');
+        const res = await fetch('/payments/api/import-voci', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ societa_id: societaId, crea_mancanti: creaMancanti, ...body }),
+            signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !Array.isArray(data.esiti)) throw new Error(data.error || 'Errore del server');
+        return data.esiti;
+    };
+
+    useEffect(() => {
+        if (!isOpen || step !== 2 || items.length === 0) return undefined;
+        const ctrl = new AbortController();
+        setAnteprima(a => ({ ...a, loading: true, errore: null }));
+        inviaImport({ items, anteprima: true }, ctrl.signal)
+            .then(esiti => {
+                if (ctrl.signal.aborted) return;
+                setAnteprima({ loading: false, errore: null, esiti: Object.fromEntries(esiti.map(e => [e.numero_ricevuta, e])) });
+            })
+            .catch(e => {
+                if (ctrl.signal.aborted) return;
+                setAnteprima({ loading: false, errore: e.message, esiti: {} });
+            });
+        return () => ctrl.abort();
+    }, [isOpen, step, items, creaMancanti, societaId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const contaEsiti = (tipo) => Object.values(anteprima.esiti).filter(e => e.esito === tipo).length;
+    const daCreare = contaEsiti('creata');
+    const daAggiornare = contaEsiti('aggiornata');
+    const nonPresenti = contaEsiti('non_trovata');
+    const conErrori = contaEsiti('errore');
+    const senzaSocio = Object.values(anteprima.esiti).filter(e => e.avviso).length;
+
     const handleFile = async (file) => {
         setParseError(null);
         setRows([]);
         setProductOverrides({});
-        setImportResult(null);
 
         let result;
         const ext = file.name.split('.').pop().toLowerCase();
@@ -274,6 +348,21 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
             console.error('Errore caricamento prodotti', e);
         }
 
+        // Conti per le ricevute da creare: si propone il predefinito
+        let lista = [];
+        try {
+            const token = localStorage.getItem('token');
+            const res = await fetch(`/payments/api/conti?societa_id=${societaId}`, { headers: { 'Authorization': `Bearer ${token}` } });
+            const data = res.ok ? await res.json() : [];
+            if (Array.isArray(data)) lista = data;
+        } catch (e) {
+            console.error('Errore caricamento conti', e);
+        }
+        setConti(lista);
+        const predefinito = contoPredefinito(lista);
+        setModalita(modalitaPerConto(predefinito));
+        setConto(predefinito?.descrizione || 'CASSA');
+
         setStep(2);
     };
 
@@ -286,71 +375,49 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
 
     const handleImport = async () => {
         setImporting(true);
-        setImportLogFilters({ aggiornati: true, nonTrovati: true, errori: true });
-        setImportProgress({ total: groups.length, current: 0, aggiornati: 0, nonTrovati: 0, errori: [], logs: [], done: false });
+        setImportLogFilters({ creati: true, aggiornati: true, nonTrovati: true, errori: true });
+        const stato = { total: items.length, current: 0, creati: 0, aggiornati: 0, nonTrovati: 0, errori: 0, logs: [], done: false };
+        const pubblica = () => {
+            setImportProgress({ ...stato, logs: [...stato.logs] });
+            if (importLogRef.current) importLogRef.current.scrollTop = importLogRef.current.scrollHeight;
+        };
+        pubblica();
         setStep(3);
 
-        const token = localStorage.getItem('token');
-        let aggiornati = 0;
-        let nonTrovati = 0;
-        const errori = [];
-        const logs = [];
-
-        for (let i = 0; i < groups.length; i++) {
-            const g = groups[i];
-            const item = {
-                numero_ricevuta: g.numeroRicevuta,
-                rows: g.righe.map(row => {
-                    const key = `${row['NUM RIC']}|${row['QUOTA']}`;
-                    const prod = productOverrides[key] !== undefined
-                        ? products.find(p => p.id === productOverrides[key]) || null
-                        : rowProducts[key];
-                    const quotaCleaned = stripLeadingDash(row['QUOTA']);
-                    return {
-                        quota: quotaCleaned,
-                        importo: parseFloat(String(row['IMPORTO']).replace(',', '.')) || 0,
-                        valido: row['VALIDO'] === '1' || row['VALIDO'] === 'true' || row['VALIDO'] === '' ? 1 : 0,
-                        product_id: prod?.id || null,
-                        quote_types: prod?.type || inferQuoteType(quotaCleaned),
-                    };
-                }),
-            };
-
+        const intestatari = Object.fromEntries(groups.map(g => [g.numeroRicevuta, g.intestatario]));
+        for (let i = 0; i < items.length; i += BLOCCO) {
+            const blocco = items.slice(i, i + BLOCCO);
+            let esiti;
             try {
-                const res = await fetch('/payments/api/import-voci', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ societa_id: societaId, items: [item] }),
-                });
-                const data = await res.json();
-                if (data.error) {
-                    errori.push(data.error);
-                    logs.push({ type: 'ERR', message: `Ricevuta ${g.numeroRicevuta}: ${data.error}` });
-                } else if (data.updated?.length > 0) {
-                    aggiornati++;
-                    const label = g.intestatario ? ` — ${g.intestatario}` : '';
-                    logs.push({ type: 'OK', message: `Ricevuta ${g.numeroRicevuta}${label}: aggiornata` });
-                } else if (data.errors?.length > 0) {
-                    errori.push(data.errors[0].error);
-                    logs.push({ type: 'ERR', message: `Ricevuta ${g.numeroRicevuta}: ${data.errors[0].error}` });
-                } else {
-                    // notFound
-                    nonTrovati++;
-                    logs.push({ type: 'SKIP', message: `Ricevuta ${g.numeroRicevuta}: non trovata nel sistema` });
-                }
+                esiti = await inviaImport({ items: blocco, modalita_pagamento: modalita, conto_destinazione: conto });
             } catch (e) {
-                errori.push(`Ricevuta ${g.numeroRicevuta}: errore di rete`);
-                logs.push({ type: 'ERR', message: `Ricevuta ${g.numeroRicevuta}: errore di rete` });
+                // Senza risposta non si sa se il server ha salvato: lo si dice
+                esiti = blocco.map(b => ({ numero_ricevuta: b.numero_ricevuta, esito: 'errore', errore: `${e.message} (verifica in elenco se è stata importata)` }));
             }
-
-            const snap = { total: groups.length, current: i + 1, aggiornati, nonTrovati, errori: [...errori], logs: [...logs], done: false };
-            setImportProgress(snap);
-            if (importLogRef.current) importLogRef.current.scrollTop = importLogRef.current.scrollHeight;
+            for (const e of esiti) {
+                const nome = intestatari[e.numero_ricevuta] ? ` — ${intestatari[e.numero_ricevuta]}` : '';
+                const rif = `Ricevuta ${e.numero_ricevuta}${nome}`;
+                if (e.esito === 'creata') {
+                    stato.creati++;
+                    stato.logs.push({ type: 'NEW', message: `${rif}: creata${e.avviso ? ` (${e.avviso})` : ''}` });
+                } else if (e.esito === 'aggiornata') {
+                    stato.aggiornati++;
+                    stato.logs.push({ type: 'OK', message: `${rif}: aggiornata` });
+                } else if (e.esito === 'non_trovata') {
+                    stato.nonTrovati++;
+                    stato.logs.push({ type: 'SKIP', message: `${rif}: non presente nel gestionale, saltata` });
+                } else {
+                    stato.errori++;
+                    stato.logs.push({ type: 'ERR', message: `${rif}: ${e.errore}` });
+                }
+            }
+            stato.current = Math.min(i + BLOCCO, items.length);
+            pubblica();
         }
 
-        setImportProgress({ total: groups.length, current: groups.length, aggiornati, nonTrovati, errori, logs, done: true });
-        if (importLogRef.current) importLogRef.current.scrollTop = importLogRef.current.scrollHeight;
-        if (aggiornati > 0 && onImported) onImported();
+        stato.done = true;
+        pubblica();
+        if (stato.creati + stato.aggiornati > 0 && onImported) onImported();
         setImporting(false);
     };
 
@@ -360,17 +427,19 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
         setParseError(null);
         setProducts([]);
         setProductOverrides({});
-        setImportResult(null);
         setImportProgress(null);
-        setImportLogFilters({ aggiornati: true, nonTrovati: true, errori: true });
+        setImportLogFilters({ creati: true, aggiornati: true, nonTrovati: true, errori: true });
+        setCreaMancanti(false);
+        setAnteprima({ loading: false, errore: null, esiti: {} });
         onClose();
     };
 
     if (!isOpen) return null;
 
     // Numero ricevute con più voci (multi-item)
+    const puoImportare = !importing && !anteprima.loading && !anteprima.errore
+        && daCreare + daAggiornare > 0 && (!creaMancanti || (modalita && conto));
     const multiItemGroups = groups.filter(g => g.righe.length > 1);
-    const singleItemGroups = groups.filter(g => g.righe.length === 1);
 
     return (
         <div style={{
@@ -392,7 +461,7 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <FileText size={20} color="var(--primary-hover)" />
-                        <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>Importa voci ricevuta</span>
+                        <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>Importa ricevute</span>
                     </div>
                     <button onClick={handleClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '4px' }}>
                         <X size={20} />
@@ -469,10 +538,62 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                 </div>
                             </div>
 
+                            <div style={{ border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer', fontSize: '0.9rem' }}>
+                                    <input type="checkbox" checked={creaMancanti} onChange={e => setCreaMancanti(e.target.checked)} style={{ marginTop: '3px' }} />
+                                    <span>
+                                        <strong>Crea le ricevute mancanti</strong><br />
+                                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.83rem' }}>
+                                            Le ricevute non presenti nel gestionale vengono create con numero, data e intestatario del file, ed entrano in Prima Nota.
+                                        </span>
+                                    </span>
+                                </label>
+                                {creaMancanti && (
+                                    <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+                                        <label style={labelStyle}>
+                                            Modalità di pagamento
+                                            <select
+                                                value={modalita}
+                                                onChange={e => { setModalita(e.target.value); setConto(c => contoDopoCambioModalita(conti, c, e.target.value)); }}
+                                                style={selectStyle}
+                                            >
+                                                {modalitaDisponibili(conti, undefined, modalita).map(m => <option key={m} value={m}>{m}</option>)}
+                                            </select>
+                                        </label>
+                                        <label style={labelStyle}>
+                                            Conto
+                                            <select value={conto} onChange={e => setConto(e.target.value)} style={selectStyle}>
+                                                {conti.length === 0 && <option value={conto}>{conto}</option>}
+                                                {contiPerModalita(conti, modalita).map(c => <option key={c.id} value={c.descrizione}>{c.descrizione}</option>)}
+                                            </select>
+                                        </label>
+                                        <span style={{ alignSelf: 'flex-end', fontSize: '0.8rem', color: 'var(--text-secondary)', paddingBottom: '8px' }}>
+                                            Valgono per tutte le ricevute create.
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div aria-live="polite" style={{ fontSize: '0.88rem' }}>
+                                {anteprima.loading ? 'Verifica delle ricevute in corso…' : anteprima.errore ? (
+                                    <span style={{ color: 'var(--danger)' }}>Verifica non riuscita: {anteprima.errore}</span>
+                                ) : (
+                                    <>
+                                        <strong>{daCreare}</strong> da creare · <strong>{daAggiornare}</strong> da aggiornare · <strong>{nonPresenti}</strong> non presenti · <strong>{conErrori}</strong> con errori
+                                        {senzaSocio > 0 && <> · <strong>{senzaSocio}</strong> senza socio collegato</>}
+                                        {nonPresenti > 0 && (
+                                            <div style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>
+                                                Le ricevute non presenti vengono saltate: per importarle attiva "Crea le ricevute mancanti".
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+
                             <p style={{ margin: 0, fontSize: '0.85rem', color: '#555' }}>
-                                Per ogni riga viene tentata la corrispondenza automatica con i prodotti del catalogo.
-                                Puoi modificare il prodotto abbinato prima di procedere.
-                                Solo le righe con <strong>VALIDO=1</strong> vengono importate.
+                                Le voci delle ricevute già presenti vengono <strong>sostituite</strong> da quelle del file.
+                                Ogni riga è abbinata in automatico a un prodotto del catalogo, modificabile qui sotto.
+                                Le righe con <strong>VALIDO=0</strong> vengono ignorate.
                             </p>
 
                             {/* Table */}
@@ -481,6 +602,7 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                     <thead>
                                         <tr style={{ background: 'var(--surface-1)' }}>
                                             <th style={thStyle}>N. Ricevuta</th>
+                                            <th style={thStyle}>Esito</th>
                                             <th style={thStyle}>Data</th>
                                             <th style={thStyle}>Intestatario</th>
                                             <th style={thStyle}>Quota</th>
@@ -493,7 +615,10 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                         {groups.map(g => (
                                             g.righe.map((row, rIdx) => {
                                                 const key = `${row['NUM RIC']}|${row['QUOTA']}`;
-                                                const isValido = row['VALIDO'] === '1' || row['VALIDO'] === '' || row['VALIDO'] === 'true';
+                                                const isValido = rigaValida(row['VALIDO']);
+                                                const esito = rIdx === 0 && !anteprima.loading ? anteprima.esiti[g.numeroRicevuta] : null;
+                                                const data = leggiData(row['DATA']);
+                                                const importo = leggiImporto(row['IMPORTO']);
                                                 const autoProduct = rowProducts[key];
                                                 const overrideId = productOverrides[key];
                                                 const currentProduct = overrideId !== undefined
@@ -521,11 +646,25 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                                                 <span style={{ color: '#bbb', fontSize: '0.75rem' }}>↑</span>
                                                             )}
                                                         </td>
-                                                        <td style={tdStyle}>{row['DATA']}</td>
+                                                        <td style={{ ...tdStyle, maxWidth: '190px' }}>
+                                                            {esito && (
+                                                                <>
+                                                                    <span style={{ background: ESITI[esito.esito].bg, color: ESITI[esito.esito].color, borderRadius: '4px', padding: '2px 8px', fontSize: '0.75rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                                        {ESITI[esito.esito].label}
+                                                                    </span>
+                                                                    {(esito.errore || esito.avviso) && (
+                                                                        <div style={{ fontSize: '0.72rem', marginTop: '3px', color: esito.errore ? 'var(--danger)' : 'var(--text-secondary)' }}>
+                                                                            {esito.errore || esito.avviso}
+                                                                        </div>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </td>
+                                                        <td style={tdStyle}>{data ? formatDateIT(data) : row['DATA']}</td>
                                                         <td style={tdStyle}>{row['INTESTATARIO']}</td>
                                                         <td style={{ ...tdStyle, fontWeight: 500 }}>{row['QUOTA']}</td>
                                                         <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>
-                                                            {parseFloat(String(row['IMPORTO']).replace(',', '.') || 0).toFixed(2).replace('.', ',')} €
+                                                            {importo === null ? (row['IMPORTO'] || '—') : `${importo.toFixed(2).replace('.', ',')} €`}
                                                         </td>
                                                         <td style={{ ...tdStyle, textAlign: 'center' }}>
                                                             {isValido
@@ -591,9 +730,10 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                         }} />
                                     </div>
                                     <div style={{ display: 'flex', gap: '24px', fontSize: '0.88rem', marginBottom: '16px' }}>
+                                        <span style={{ color: 'var(--success)' }}>+ Create: <strong>{importProgress.creati}</strong></span>
                                         <span style={{ color: 'var(--success)' }}>✓ Aggiornate: <strong>{importProgress.aggiornati}</strong></span>
                                         <span style={{ color: '#888' }}>↷ Non trovate: <strong>{importProgress.nonTrovati}</strong></span>
-                                        <span style={{ color: 'var(--danger)' }}>✗ Errori: <strong>{importProgress.errori.length}</strong></span>
+                                        <span style={{ color: 'var(--danger)' }}>✗ Errori: <strong>{importProgress.errori}</strong></span>
                                     </div>
                                     <div ref={importLogRef} style={{
                                         fontFamily: 'monospace', fontSize: '0.78rem', lineHeight: '1.6',
@@ -603,9 +743,9 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                     }}>
                                         {(importProgress.logs || []).map((l, i) => (
                                             <div key={i} style={{
-                                                color: l.type === 'OK' ? 'var(--success)' : l.type === 'ERR' ? 'var(--danger)' : 'var(--text-tertiary)'
+                                                color: (l.type === 'OK' || l.type === 'NEW') ? 'var(--success)' : l.type === 'ERR' ? 'var(--danger)' : 'var(--text-tertiary)'
                                             }}>
-                                                {l.type === 'OK' ? '[OK]   ' : l.type === 'ERR' ? '[ERR]  ' : '[SKIP] '}{l.message}
+                                                {l.type === 'NEW' ? '[NEW]  ' : l.type === 'OK' ? '[OK]   ' : l.type === 'ERR' ? '[ERR]  ' : '[SKIP] '}{l.message}
                                             </div>
                                         ))}
                                     </div>
@@ -618,6 +758,19 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                     </div>
                                     <p style={{ margin: '0 0 8px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Clicca per filtrare i log:</p>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '14px' }}>
+                                        <div
+                                            onClick={() => setImportLogFilters(f => ({ ...f, creati: !f.creati }))}
+                                            style={{
+                                                display: 'flex', justifyContent: 'space-between', padding: '8px 12px',
+                                                backgroundColor: importLogFilters.creati ? 'var(--success-container)' : 'var(--surface-1)',
+                                                borderRadius: '6px', cursor: 'pointer', userSelect: 'none',
+                                                border: `2px solid ${importLogFilters.creati ? 'var(--success)' : 'var(--border-color)'}`,
+                                                opacity: importLogFilters.creati ? 1 : 0.5, transition: 'all 0.15s',
+                                            }}
+                                        >
+                                            <span style={{ color: 'var(--success)' }}>+ Ricevute create</span>
+                                            <strong style={{ color: 'var(--success)' }}>{importProgress.creati}</strong>
+                                        </div>
                                         <div
                                             onClick={() => setImportLogFilters(f => ({ ...f, aggiornati: !f.aggiornati }))}
                                             style={{
@@ -641,7 +794,7 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                                 opacity: importLogFilters.nonTrovati ? 1 : 0.5, transition: 'all 0.15s',
                                             }}
                                         >
-                                            <span style={{ color: '#666' }}>↷ Non trovate nel sistema</span>
+                                            <span style={{ color: '#666' }}>↷ Non presenti nel gestionale (saltate)</span>
                                             <strong style={{ color: '#666' }}>{importProgress.nonTrovati}</strong>
                                         </div>
                                         <div
@@ -655,7 +808,7 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                             }}
                                         >
                                             <span style={{ color: 'var(--danger)' }}>✗ Errori</span>
-                                            <strong style={{ color: 'var(--danger)' }}>{importProgress.errori.length}</strong>
+                                            <strong style={{ color: 'var(--danger)' }}>{importProgress.errori}</strong>
                                         </div>
                                     </div>
                                     <div ref={importLogRef} style={{
@@ -666,15 +819,16 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                                     }}>
                                         {(importProgress.logs || [])
                                             .filter(l =>
+                                                (l.type === 'NEW'  && importLogFilters.creati) ||
                                                 (l.type === 'OK'   && importLogFilters.aggiornati) ||
                                                 (l.type === 'SKIP' && importLogFilters.nonTrovati)  ||
                                                 (l.type === 'ERR'  && importLogFilters.errori)
                                             )
                                             .map((l, i) => (
                                                 <div key={i} style={{
-                                                    color: l.type === 'OK' ? 'var(--success)' : l.type === 'ERR' ? 'var(--danger)' : 'var(--text-tertiary)'
+                                                    color: (l.type === 'OK' || l.type === 'NEW') ? 'var(--success)' : l.type === 'ERR' ? 'var(--danger)' : 'var(--text-tertiary)'
                                                 }}>
-                                                    {l.type === 'OK' ? '[OK]   ' : l.type === 'ERR' ? '[ERR]  ' : '[SKIP] '}{l.message}
+                                                    {l.type === 'NEW' ? '[NEW]  ' : l.type === 'OK' ? '[OK]   ' : l.type === 'ERR' ? '[ERR]  ' : '[SKIP] '}{l.message}
                                                 </div>
                                             ))
                                         }
@@ -701,10 +855,10 @@ const ImportVociRicevutaModal = ({ isOpen, onClose, societaId, onImported }) => 
                             </button>
                             <button
                                 onClick={handleImport}
-                                disabled={importing || groups.length === 0}
-                                style={{ ...btnPrimary, opacity: (importing || groups.length === 0) ? 0.6 : 1, cursor: (importing || groups.length === 0) ? 'not-allowed' : 'pointer' }}
+                                disabled={!puoImportare}
+                                style={{ ...btnPrimary, opacity: puoImportare ? 1 : 0.6, cursor: puoImportare ? 'pointer' : 'not-allowed' }}
                             >
-                                {importing ? 'Importazione in corso…' : `Importa ${groups.length} ricevute`}
+                                {importing ? 'Importazione in corso…' : `Importa ${daCreare + daAggiornare} ricevute`}
                             </button>
                         </>
                     )}
@@ -730,6 +884,11 @@ const tdStyle = {
     padding: '7px 12px',
     borderBottom: '1px solid var(--surface-1)',
     verticalAlign: 'middle',
+};
+const labelStyle = { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' };
+const selectStyle = {
+    border: '1px solid var(--border-color)', borderRadius: '6px', padding: '6px 10px', minWidth: '200px',
+    height: '36px', fontSize: '0.88rem', background: '#fff', color: '#222', appearance: 'auto', WebkitAppearance: 'menulist',
 };
 const btnPrimary = {
     background: 'var(--primary-hover)', color: '#fff', border: 'none',
