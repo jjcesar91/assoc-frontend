@@ -31,6 +31,9 @@ npm run report              # report HTML dell'ultima esecuzione
   Backoffice con esito dell'email → imposta password (controlli e ritorno al
   login) → primo accesso con i limiti del piano Free.
 - `03-backoffice-email`: destinatari CCN, le tre email, anteprima.
+- `07-importa-ricevute`: anteprima, creazione delle ricevute mancanti da Excel (anche
+  con il numero trasformato in data), seconda importazione senza doppioni. Usa la
+  società 2 nell'anno 2098 e cancella i propri dati.
 - `06-area-soci`: home dell'Area Soci ad "app" (anche su mobile), apertura di
   ogni sezione con indirizzo proprio, Negozio e Corsi nascosti ai soci
   associazione e quando la società non ha prodotti online o corsi, acquisto con
